@@ -1,6 +1,9 @@
 /* Styles for the comics hub pages. Every hub page renders inside the `.page`
    element of ComicsLibrary.module.css, which sets the color variables and the
-   light-theme values. These rules read those variables. */
+   light-theme values. These rules read those variables.
+
+   The global `section` rule adds padding-block. Each class below that styles a
+   section element sets its own padding to override that rule. */
 
 /* Section links */
 .hubNav { display: flex; gap: 28px; margin-bottom: clamp(56px, 7vw, 96px); overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: none; }
@@ -20,7 +23,7 @@
 .tiles dd { display: flex; align-items: baseline; gap: 10px; margin-top: 12px; font-family: var(--font-cormorant), serif; font-size: clamp(2.6rem, 4.6vw, 4rem); font-weight: 400; letter-spacing: -.04em; line-height: .9; }
 .tiles small { color: var(--muted); font-family: var(--font-dm-sans), sans-serif; font-size: .7rem; letter-spacing: 0; }
 .panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px 48px; padding-top: 56px; }
-.panel { min-width: 0; }
+.panel { min-width: 0; padding: 0; }
 .panelTitle { padding-bottom: 14px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: .64rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
 .panelEmpty { padding-top: 18px; color: var(--muted); font-size: .82rem; line-height: 1.6; }
 .bars { display: grid; gap: 4px; margin: 0; padding: 14px 0 0; list-style: none; }
@@ -52,7 +55,7 @@
 .spineWishlist { border: 1px dashed var(--wishlist); }
 
 /* Paths */
-.pathUniverse { padding-bottom: clamp(56px, 7vw, 96px); }
+.pathUniverse { padding: 0 0 clamp(56px, 7vw, 96px); }
 .paths { display: grid; gap: 22px; padding-top: 30px; }
 .path { border: 1px solid var(--line); }
 .pathHead { display: grid; grid-template-columns: minmax(0, 1fr) 220px; align-items: end; gap: 32px; padding: 26px 28px; border-bottom: 1px solid var(--line); }
@@ -93,7 +96,7 @@
 .loreFacts div { padding-top: 12px; border-top: 1px solid var(--line); }
 .loreFacts dt { color: var(--quiet); font-size: .58rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
 .loreFacts dd { margin-top: 7px; font-size: .82rem; line-height: 1.5; }
-.loreSection { padding-bottom: clamp(56px, 7vw, 96px); }
+.loreSection { padding: 0 0 clamp(56px, 7vw, 96px); }
 .loreBooks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 34px 16px; margin: 0; padding: 30px 0 0; list-style: none; }
 .loreBooks a { display: grid; gap: 10px; color: var(--ink); }
 .loreCover { position: relative; display: block; aspect-ratio: 2 / 3; overflow: hidden; background: #151514; }
@@ -104,7 +107,7 @@
 .loreBooks small { color: var(--quiet); font-size: .56rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 
 /* Map */
-.mapSection { display: grid; gap: 18px; }
+.mapSection { display: grid; gap: 18px; padding: 0; }
 .mapBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .mapTabs { display: flex; gap: 8px; }
 .mapTabs button { min-height: 32px; padding: 0 14px; border: 1px solid var(--line); background: transparent; color: var(--quiet); font: inherit; font-size: .64rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; transition: border-color 180ms ease, color 180ms ease; }
