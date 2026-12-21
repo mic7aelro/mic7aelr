@@ -55,13 +55,13 @@ export function ComicsMap({ maps }: { maps: Record<'dc' | 'marvel', MapData> }) 
         </ul>
       </div>
 
-      <div className={styles.mapCanvas}>
-        <svg
-          viewBox={`0 0 ${width} ${height}`}
-          role="img"
-          aria-label={`${loreCount} lore entries and ${nodes.length - loreCount} books, with ${edges.length} connections`}
-          onMouseLeave={() => setActive(null)}
-        >
+      {/* No role="img" on the svg: that role hides the node links from screen readers. */}
+      <div
+        className={styles.mapCanvas}
+        role="group"
+        aria-label={`${loreCount} lore entries and ${nodes.length - loreCount} books, with ${edges.length} connections`}
+      >
+        <svg viewBox={`0 0 ${width} ${height}`} onMouseLeave={() => setActive(null)}>
           <g>
             {edges.map((edge) => {
               const a = positions.get(edge.source);

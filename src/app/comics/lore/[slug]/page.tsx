@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { ComicCover } from '@/components/ComicCover';
 import { ComicsShell } from '@/components/ComicsShell';
 import styles from '@/components/ComicsHub.module.css';
 import { loreBySlug, loreEntries, loreKindLabels } from '@/data/comicLore';
@@ -68,7 +69,7 @@ export default async function LoreEntryPage({ params }: LorePageProps) {
               <li key={comic.id}>
                 <Link href={`/comics?book=${comic.id}`}>
                   <span className={styles.loreCover}>
-                    <img src={comic.cover || `/images/comics/${comic.id}.jpg`} alt="" loading="lazy" decoding="async" />
+                    <ComicCover comic={comic} />
                     <em>{String(index + 1).padStart(2, '0')}</em>
                   </span>
                   <strong>{comic.title}</strong>
