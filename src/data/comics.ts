@@ -4,6 +4,19 @@ import { comicSeries } from './comicSeries';
 
 export type ComicStatus = 'owned' | 'wishlist';
 
+/** The owner's short verdict on a book. */
+export type ComicVerdict = 'essential' | 'recommended' | 'fans' | 'skip';
+
+export const verdictLabels: Record<ComicVerdict, string> = {
+  essential: 'Essential',
+  recommended: 'Recommended',
+  fans: 'For fans',
+  skip: 'Skip',
+};
+
+export const isVerdict = (value: unknown): value is ComicVerdict =>
+  typeof value === 'string' && value in verdictLabels;
+
 export type Comic = {
   id: string;
   title: string;
@@ -28,6 +41,14 @@ export type Comic = {
   readingOrder?: number;
   /** The named run that this book belongs to in the reading order. */
   readingTrack?: string;
+  /** The owner's rating, from 1 to 5. */
+  rating?: number;
+  /** The owner's short verdict. */
+  verdict?: ComicVerdict;
+  /** The owner's review, in a few sentences. */
+  review?: string;
+  /** The time the owner marked the book as read, as an ISO date. */
+  readAt?: string;
 };
 
 const comicCatalog: Comic[] = [

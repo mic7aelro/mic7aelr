@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { comics, type ComicStatus } from '@/data/comics';
+import { comics, isVerdict, type ComicStatus } from '@/data/comics';
 import { amazonCover, extractIsbn } from '@/lib/comic-lookup';
-import { editableFields, getComics } from '@/lib/comics-data';
+import { editableFields, getComics, reviewLimit } from '@/lib/comics-data';
 import { getWritingDatabase } from '@/lib/mongodb';
 import { isAdmin } from '@/lib/writing-auth';
 import { cleanText, createSlug } from '@/lib/writing-utils';
@@ -60,18 +60,28 @@ export async function PATCH(request: Request) {
   const status: ComicStatus | null = body.status === 'owned' || body.status === 'wishlist' ? body.status : null;
   const nextUniverse = body.universe === 'dc' || body.universe === 'marvel' ? body.universe : null;
   const hasMetadata = editableFields.some((field) => field in body)
-    || 'readingOrder' in body || nextUniverse !== null;
+    || 'readingOrder' in body || 'rating' in body || 'verdict' in body || nextUniverse !== null;
   if (!id || (read === null && status === null && !hasMetadata)) {
     return NextResponse.json({ error: 'Select a valid comic update.' }, { status: 400 });
   }
 
   const update: Record<string, string | boolean | number | null> = { updatedAt: new Date().toISOString() };
   if (read !== null) update.read = read;
+  // Record the date of the first read, so the stats can count books by year.
+  if (read === true) update.readAt = new Date().toISOString();
+  if (read === false) update.readAt = null;
   if (status !== null) update.status = status;
   if (nextUniverse !== null) update.universe = nextUniverse;
+  if ('rating' in body) {
+    const value = Number(body.rating);
+    // An empty value or a value outside 1 to 5 clears the rating.
+    update.rating = body.rating !== '' && Number.isInteger(value) && value >= 1 && value <= 5 ? value : null;
+  }
+  if ('verdict' in body) update.verdict = isVerdict(body.verdict) ? body.verdict : null;
   for (const field of editableFields) {
     if (!(field in body)) continue;
-    const limit = field === 'description' || field === 'collects' ? 600 : 300;
+    const limit = field === 'review' ? reviewLimit
+      : field === 'description' || field === 'collects' ? 600 : 300;
     const value = cleanText(body[field], limit);
     // Only accept an https address for the cover and for the purchase link.
     if ((field === 'cover' || field === 'link') && value && !/^https:\/\//.test(value)) continue;
@@ -135,6 +145,7 @@ export async function POST(request: Request) {
     cover,
     link,
     read,
+    ...(read ? { readAt: new Date().toISOString() } : {}),
     status,
     universe,
     custom: true,
