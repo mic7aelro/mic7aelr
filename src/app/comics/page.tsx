@@ -10,7 +10,13 @@ export const metadata: Metadata = {
 
 export const dynamic = 'force-dynamic';
 
-export default async function ComicsPage() {
-  const [initialComics, authenticated] = await Promise.all([getComics(), isAdmin()]);
-  return <ComicsLibrary initialComics={initialComics} authenticated={authenticated} />;
+type ComicsPageProps = {
+  searchParams: Promise<{ book?: string | string[] }>;
+};
+
+export default async function ComicsPage({ searchParams }: ComicsPageProps) {
+  const [initialComics, authenticated, params] = await Promise.all([getComics(), isAdmin(), searchParams]);
+  // The map and the lore pages link to one book with ?book=<id>.
+  const book = typeof params.book === 'string' ? params.book : undefined;
+  return <ComicsLibrary initialComics={initialComics} authenticated={authenticated} initialBookId={book} />;
 }

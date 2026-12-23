@@ -5,9 +5,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { ThemeToggle } from '@/components/ThemeToggle';
-import { type Comic } from '@/data/comics';
+import { verdictLabels, type Comic, type ComicVerdict } from '@/data/comics';
+import { loreForBook } from '@/data/comicLore';
 import { readingTracks } from '@/data/comicOrder';
 import { useOtpLogin } from '@/lib/useOtpLogin';
+import { ComicsNav } from './ComicsNav';
+import { ComicShelf } from './ComicShelf';
 import styles from './ComicsLibrary.module.css';
 
 type Filter = 'all' | 'read' | 'unread' | 'owned' | 'wishlist';
@@ -54,28 +57,47 @@ type Draft = {
   title: string; description: string; year: string; category: string;
   writers: string; artists: string; collects: string; cover: string; link: string;
   universe: Universe;
+  rating: string; verdict: ComicVerdict | ''; review: string;
 };
 
 const emptyDraft: Draft = {
   title: '', description: '', year: '', category: '',
   writers: '', artists: '', collects: '', cover: '', link: '', universe: 'dc',
+  rating: '', verdict: '', review: '',
 };
 
 type ComicsLibraryProps = {
   initialComics: Comic[];
   authenticated: boolean;
+  /** A book to open on load, from the `book` query parameter. */
+  initialBookId?: string;
 };
 
-export function ComicsLibrary({ initialComics, authenticated }: ComicsLibraryProps) {
+type View = 'covers' | 'shelf';
+
+/** Five marks, filled up to the rating. */
+function RatingMark({ value }: { value: number }) {
+  return (
+    <span className={styles.rating} role="img" aria-label={`Rated ${value} of 5`}>
+      {[1, 2, 3, 4, 5].map((step) => (
+        <i key={step} className={step <= value ? styles.ratingOn : undefined} />
+      ))}
+    </span>
+  );
+}
+
+export function ComicsLibrary({ initialComics, authenticated, initialBookId }: ComicsLibraryProps) {
   const router = useRouter();
   const [library, setLibrary] = useState(initialComics);
-  const [universe, setUniverse] = useState<Universe>('dc');
+  const initialBook = initialBookId ? initialComics.find((comic) => comic.id === initialBookId) : undefined;
+  const [universe, setUniverse] = useState<Universe>((initialBook?.universe ?? 'dc') as Universe);
+  const [view, setView] = useState<View>('covers');
   const [filter, setFilter] = useState<Filter>('all');
   const [category, setCategory] = useState('all');
   const [search, setSearch] = useState('');
   // Group by run by default. The subheadings carry the reading order.
   const [byOrder, setByOrder] = useState(true);
-  const [selectedComic, setSelectedComic] = useState<Comic | null>(null);
+  const [selectedComic, setSelectedComic] = useState<Comic | null>(initialBook ?? null);
   const [addingComic, setAddingComic] = useState(false);
   const [savingComic, setSavingComic] = useState(false);
   const [comicError, setComicError] = useState('');
@@ -239,9 +261,12 @@ export function ComicsLibrary({ initialComics, authenticated }: ComicsLibraryPro
       setComicError(data.error || 'The comic could not be updated.');
       return;
     }
-    const applyUpdate = (comic: Comic) => comic.id === selectedComic.id ? { ...comic, ...update } : comic;
+    const applied: Partial<Comic> = update.read === undefined
+      ? update
+      : { ...update, readAt: update.read ? new Date().toISOString() : undefined };
+    const applyUpdate = (comic: Comic) => comic.id === selectedComic.id ? { ...comic, ...applied } : comic;
     setLibrary((current) => current.map(applyUpdate));
-    setSelectedComic((current) => current ? { ...current, ...update } : current);
+    setSelectedComic((current) => current ? { ...current, ...applied } : current);
   };
 
   const setField = (name: keyof Draft) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -363,6 +388,7 @@ export function ComicsLibrary({ initialComics, authenticated }: ComicsLibraryPro
       category: comic.category || '', writers: comic.writers || '', artists: comic.artists || '',
       collects: comic.collects || '', cover: comic.cover || '', link: comic.link || '',
       universe: (comic.universe ?? 'dc') as Universe,
+      rating: comic.rating ? String(comic.rating) : '', verdict: comic.verdict ?? '', review: comic.review || '',
     });
     setLookupQuery('');
     setLookupResults([]);
@@ -387,7 +413,11 @@ export function ComicsLibrary({ initialComics, authenticated }: ComicsLibraryPro
       setComicError(data.error || 'The comic could not be saved.');
       return;
     }
-    const saved: Partial<Comic> = { ...draft };
+    const saved: Partial<Comic> = {
+      ...draft,
+      rating: draft.rating ? Number(draft.rating) : undefined,
+      verdict: draft.verdict || undefined,
+    };
     const apply = (comic: Comic) => comic.id === editingComic.id ? { ...comic, ...saved } : comic;
     setLibrary((current) => current.map(apply));
     setSelectedComic((current) => current && current.id === editingComic.id ? { ...current, ...saved } : current);
@@ -476,6 +506,14 @@ export function ComicsLibrary({ initialComics, authenticated }: ComicsLibraryPro
             ) : null}
             <h2>{comic.title}</h2>
             {comic.creators && <span>{comic.creators}</span>}
+            {(comic.verdict || comic.rating) && (
+              <div className={styles.cardTake}>
+                {comic.verdict && (
+                  <em className={styles[`verdict_${comic.verdict}`]}>{verdictLabels[comic.verdict]}</em>
+                )}
+                {comic.rating ? <RatingMark value={comic.rating} /> : null}
+              </div>
+            )}
           </div>
         </button>
       </article>
@@ -506,6 +544,7 @@ export function ComicsLibrary({ initialComics, authenticated }: ComicsLibraryPro
       </header>
 
       <main className={styles.main}>
+        <ComicsNav />
         <section className={styles.hero}>
           <div>
             <p className={styles.eyebrow}>The long box</p>
@@ -604,6 +643,14 @@ export function ComicsLibrary({ initialComics, authenticated }: ComicsLibraryPro
           <nav className={styles.categories} aria-label="Filter by category">
             <button
               type="button"
+              className={view === 'shelf' ? styles.categoryActive : undefined}
+              aria-pressed={view === 'shelf'}
+              onClick={() => setView((current) => current === 'shelf' ? 'covers' : 'shelf')}
+            >
+              {view === 'shelf' ? 'Shelf' : 'Covers'}
+            </button>
+            <button
+              type="button"
               className={byOrder ? styles.categoryActive : undefined}
               aria-pressed={byOrder}
               onClick={() => setByOrder((current) => !current)}
@@ -636,13 +683,17 @@ export function ComicsLibrary({ initialComics, authenticated }: ComicsLibraryPro
           <p className={styles.emptyResult}>No comic matches the current filters.</p>
         )}
 
-        {!byOrder && (
+        {view === 'shelf' && visibleComics.length > 0 && (
+          <ComicShelf comics={orderedVisible} onSelect={setSelectedComic} />
+        )}
+
+        {view === 'covers' && !byOrder && (
           <div className={styles.grid}>
             {visibleComics.map((comic, index) => renderCard(comic, index))}
           </div>
         )}
 
-        {byOrder && tracks.map(([name, books], trackIndex) => (
+        {view === 'covers' && byOrder && tracks.map(([name, books], trackIndex) => (
           <section className={styles.track} key={name}>
             <div className={styles.trackHead}>
               <span className={styles.trackNumber}>{String(trackIndex + 1).padStart(2, '0')}</span>
@@ -658,7 +709,7 @@ export function ComicsLibrary({ initialComics, authenticated }: ComicsLibraryPro
           </section>
         ))}
 
-        {byOrder && wheneverComics.length > 0 && (
+        {view === 'covers' && byOrder && wheneverComics.length > 0 && (
           <section className={styles.track}>
             <div className={styles.trackHead}>
               <span className={styles.trackNumber}>—</span>
@@ -756,6 +807,32 @@ export function ComicsLibrary({ initialComics, authenticated }: ComicsLibraryPro
                     ?? selectedComic.collects
                     ?? 'A description has not been added for this book.'}
                 </p>
+
+                {(selectedComic.rating || selectedComic.verdict || selectedComic.review) && (
+                  <section className={styles.take} aria-label="The owner's take">
+                    <div className={styles.takeHead}>
+                      <span>My take</span>
+                      {selectedComic.verdict && (
+                        <strong className={styles[`verdict_${selectedComic.verdict}`]}>
+                          {verdictLabels[selectedComic.verdict]}
+                        </strong>
+                      )}
+                      {selectedComic.rating ? <RatingMark value={selectedComic.rating} /> : null}
+                    </div>
+                    {selectedComic.review && <p>{selectedComic.review}</p>}
+                  </section>
+                )}
+
+                {loreForBook(selectedComic.id).length > 0 && (
+                  <div className={styles.detailLore}>
+                    <span>In the lore</span>
+                    <div>
+                      {loreForBook(selectedComic.id).map((entry) => (
+                        <Link key={entry.slug} href={`/comics/lore/${entry.slug}`}>{entry.name}</Link>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <dl className={styles.detailStatus}>
                   {selectedComic.writers && (
@@ -1173,6 +1250,44 @@ export function ComicsLibrary({ initialComics, authenticated }: ComicsLibraryPro
                   </div>
                 </div>
               )}
+              <fieldset className={styles.takeFields}>
+                <legend>Your take</legend>
+                <div className={styles.addComicOptions}>
+                  <label>
+                    Rating
+                    <select
+                      value={draft.rating}
+                      onChange={(event) => setDraft((current) => ({ ...current, rating: event.target.value }))}
+                    >
+                      <option value="">No rating</option>
+                      {[5, 4, 3, 2, 1].map((value) => (
+                        <option key={value} value={value}>{value} of 5</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Verdict
+                    <select
+                      value={draft.verdict}
+                      onChange={(event) => setDraft((current) => ({ ...current, verdict: event.target.value as Draft['verdict'] }))}
+                    >
+                      <option value="">No verdict</option>
+                      {(Object.keys(verdictLabels) as ComicVerdict[]).map((value) => (
+                        <option key={value} value={value}>{verdictLabels[value]}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <label>
+                  Review
+                  <textarea
+                    value={draft.review}
+                    onChange={setField('review')}
+                    maxLength={1200}
+                    placeholder="What works, what does not, and who should read this book"
+                  />
+                </label>
+              </fieldset>
               {comicError && <p className={styles.comicError}>{comicError}</p>}
               <button className={styles.createComicButton} type="submit" disabled={savingComic}>
                 {savingComic ? 'Saving\u2026' : 'Save changes'}

@@ -1,12 +1,15 @@
-import { comics, type Comic } from '@/data/comics';
+import { comics, isVerdict, type Comic } from '@/data/comics';
 import { comicOrder } from '@/data/comicOrder';
 import { getWritingDatabase, isWritingConfigured } from '@/lib/mongodb';
 
 /** Fields the author can change from the comics page. */
 export const editableFields = [
   'title', 'description', 'year', 'category', 'creators',
-  'writers', 'artists', 'collects', 'cover', 'link', 'series',
+  'writers', 'artists', 'collects', 'cover', 'link', 'series', 'review',
 ] as const;
+
+/** The longest review that the comics page accepts. */
+export const reviewLimit = 1200;
 
 type ComicRecord = Comic & {
   custom?: boolean;
@@ -35,6 +38,10 @@ export async function getComics(): Promise<Comic[]> {
       }
       if (typeof record.readingOrder === 'number') overrides.readingOrder = record.readingOrder;
       if (typeof record.readingTrack === 'string') overrides.readingTrack = record.readingTrack;
+      // A null rating or verdict clears the value.
+      if ('rating' in record) overrides.rating = typeof record.rating === 'number' ? record.rating : undefined;
+      if ('verdict' in record) overrides.verdict = isVerdict(record.verdict) ? record.verdict : undefined;
+      if (typeof record.readAt === 'string') overrides.readAt = record.readAt;
       return { ...comic, ...overrides };
     });
     const custom = records
