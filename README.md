@@ -152,10 +152,11 @@ The `/christmas/fitting-room` route is a fitting room for Marla. She adds a phot
 
 ### Garden
 
-The `/christmas/garden` route holds voice notes for Mom. A plant grows while its note plays, and it stays grown after that. The sky follows the time of day.
+The `/christmas/garden` route holds voice notes for Mom. A plant grows while its note plays, and it stays grown after that. Each time Mom plays the note again, 12 more wildflowers grow around the plant. One plant has space for the flowers of 60 more times. The sky follows the time of day.
 
 - `src/data/garden.ts` lists the notes and their plants.
-- `src/components/christmas/garden/plants.ts` builds the plants, and `garden-view.ts` draws the garden.
+- `src/components/christmas/garden/plants.ts` builds the plants, and `garden-view.ts` draws the garden. `meadow.ts` grows the wildflowers.
+- `src/lib/garden-save.ts` holds the rules of the save. The browser keeps the save, and a cookie of the server keeps a copy, because Safari can delete the storage of a page after seven days without a visit. The database does not keep it, so each device has its own garden.
 - The recordings stay in the MongoDB bucket `christmas_garden`. They have no passcode, so anyone who has the address of the page can play them.
 
 To upload the recordings, keep them outside this repository. Give each file the id of its note, for example `meal-prayer.m4a`. Then run `node --env-file=.env.local scripts/upload-garden-notes.mjs <folder> --apply`.

@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GARDEN_NOTES, type PlantId } from '@/data/garden';
+import { flowersFor } from '@/lib/garden-save';
 import { seededRandom } from '@/lib/paper-tear';
 import { shadowType } from '../flight/build';
 import { glowTexture } from '../flight/models';
+import { createMeadow } from './meadow';
 import { createPlant } from './plants';
 
 /** Draws the garden. The plants stand in a circle, and the camera looks at one plant at a time. */
@@ -38,7 +40,9 @@ const VIEWS: Record<PlantId, { middle: number; far: number; shoot?: [middle: num
   avocado: { middle: 1.9, far: 11 }, olive: { middle: 1.75, far: 11.2 }, mango: { middle: 2.15, far: 12.4 },
 };
 const CIRCLE = 5.6;
-const BLADES = 22000;
+const BLADES = 56000;
+/** A slow phone draws less grass before it draws fewer pixels. */
+const FEWER_BLADES = 26000;
 const LIGHTS = 130;
 /** The shortest time in which a plant can grow */
 const GROW_SECONDS = 6.5;
@@ -64,6 +68,39 @@ const skyFragment = /* glsl */ `
     #include <colorspace_fragment>
   }`;
 
+/** Short grass for the ground that is far away. The picture repeats. */
+function lawnPicture() {
+  const image = document.createElement('canvas');
+  image.width = 1024;
+  image.height = 1024;
+  const ctx = image.getContext('2d');
+  if (ctx) {
+    const random = seededRandom(91);
+    ctx.fillStyle = '#c3ccb4';
+    ctx.fillRect(0, 0, 1024, 1024);
+    for (let i = 0; i < 15000; i += 1) {
+      const [x, y, long, lean] = [random() * 1024, random() * 1024, 10 + random() * 26, (random() - 0.5) * 16];
+      const shade = 130 + random() * 125;
+      ctx.strokeStyle = `rgb(${shade * (0.86 + random() * 0.16)}, ${shade}, ${shade * 0.72})`;
+      ctx.lineWidth = 1 + random() * 1.8;
+      // Draw each blade again on the other side, so no edge shows.
+      for (const dx of [0, x > 990 ? -1024 : x < 34 ? 1024 : 0]) for (const dy of [0, y < 40 ? 1024 : 0]) {
+        ctx.beginPath();
+        ctx.moveTo(x + dx, y + dy);
+        ctx.lineTo(x + lean + dx, y - long + dy);
+        ctx.stroke();
+      }
+    }
+  }
+  const map = new THREE.CanvasTexture(image);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(30, 30);
+  map.anisotropy = 8;
+  return map;
+}
+
 export function createGardenView(canvas: HTMLCanvasElement, hour: number) {
   const look = DAY[dayPart(hour)];
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -71,7 +108,7 @@ export function createGardenView(canvas: HTMLCanvasElement, hour: number) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = shadowType();
-  let sharpness = Math.min(window.devicePixelRatio || 1, 2.5);
+  let sharpness = Math.min(window.devicePixelRatio || 1, 3);
   let slow = 0;
   let size = { width: 1, height: 1 };
 
@@ -100,16 +137,25 @@ export function createGardenView(canvas: HTMLCanvasElement, hour: number) {
     })));
   }
 
-  // Rows of hills. The far rows are pale.
-  for (const [far, high, mix] of [[62, 11, 0.78], [54, 7.4, 0.55], [46, 4.6, 0.32], [39, 2.6, 0.12]] as const) {
-    const shape = new THREE.CylinderGeometry(far, far, 1, 320, 1, true).translate(0, 0.5, 0);
+  // Rows of hills with trees on them. The far rows are pale, and each row has fog at its foot.
+  for (const [far, high, mix, trees] of [[62, 11, 0.78, 0.1], [54, 7.4, 0.55, 0.16], [46, 4.6, 0.32, 0.3], [39, 2.6, 0.12, 0.42]] as const) {
+    const shape = new THREE.CylinderGeometry(far, far, 1, 2400, 2, true).translate(0, 0.5, 0);
     const place = shape.getAttribute('position');
+    const [top, foot] = [new THREE.Color(look.hill).lerp(new THREE.Color(look.horizon), mix), new THREE.Color(look.hill).lerp(new THREE.Color(look.horizon), mix + (1 - mix) * 0.45)];
+    const tints = new Float32Array(place.count * 3);
     for (let i = 0; i < place.count; i += 1) {
       const angle = Math.atan2(place.getZ(i), place.getX(i));
-      if (place.getY(i) > 0.5) place.setY(i, high * (0.6 + 0.22 * Math.sin(angle * 5 + far) + 0.14 * Math.sin(angle * 11 + far * 2) + 0.05 * Math.sin(angle * 29 + far) + 0.025 * Math.sin(angle * 67 + far)));
-      else place.setY(i, -2);
+      const level = place.getY(i);
+      const ridge = high * (0.6 + 0.22 * Math.sin(angle * 5 + far) + 0.14 * Math.sin(angle * 11 + far * 2) + 0.05 * Math.sin(angle * 29 + far) + 0.025 * Math.sin(angle * 67 + far));
+      // The round tops of trees. Some parts of a hill have no trees.
+      const crowns = Math.abs(Math.sin(angle * 131 + far)) * 0.6 + Math.abs(Math.sin(angle * 217 + far * 3)) * 0.4 + Math.abs(Math.sin(angle * 389)) * 0.2;
+      const wood = Math.max(0, Math.min(1, Math.sin(angle * 7 + far * 5) * 1.6 + 0.7));
+      place.setY(i, level > 0.9 ? ridge + crowns * wood * trees : level > 0.1 ? ridge * 0.55 : -2);
+      const tint = level > 0.9 ? top : foot;
+      tints.set([tint.r, tint.g, tint.b], i * 3);
     }
-    scene.add(new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color: new THREE.Color(look.hill).lerp(new THREE.Color(look.horizon), mix), side: THREE.BackSide, fog: false })));
+    shape.setAttribute('color', new THREE.BufferAttribute(tints, 3));
+    scene.add(new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false })));
   }
 
   const rise = (x: number, z: number) => Math.sin(x * 0.42 + 1) * Math.cos(z * 0.37) * 0.09 * Math.min(1, Math.hypot(x, z) / 9) - Math.max(0, Math.hypot(x, z) - 9) * 0.02;
@@ -120,16 +166,18 @@ export function createGardenView(canvas: HTMLCanvasElement, hour: number) {
   const shades = new Float32Array(soil.count * 3);
   for (let i = 0; i < soil.count; i += 1) {
     const [x, z] = [soil.getX(i), soil.getZ(i)];
-    const shade = 0.88 + 0.12 * Math.sin(x * 0.7 + Math.sin(z * 0.5) * 2) * Math.cos(z * 0.6) + random() * 0.08;
+    // The ground is dark between the blades of grass.
+    const deep = 0.6 + 0.4 * Math.max(0, Math.min(1, (Math.hypot(x, z) - 8.2) / 3.2));
+    const shade = (0.88 + 0.12 * Math.sin(x * 0.7 + Math.sin(z * 0.5) * 2) * Math.cos(z * 0.6) + random() * 0.08) * deep;
     shades.set([shade, shade, shade], i * 3);
   }
   ground.setAttribute('color', new THREE.BufferAttribute(shades, 3));
-  const lawn = new THREE.Mesh(ground, new THREE.MeshStandardMaterial({ color: '#4d7233', vertexColors: true, roughness: 1, envMapIntensity: 0.3 }));
+  const lawn = new THREE.Mesh(ground, new THREE.MeshStandardMaterial({ color: '#5d8a3e', map: lawnPicture(), vertexColors: true, roughness: 1, envMapIntensity: 0.3 }));
   lawn.receiveShadow = true;
   scene.add(lawn);
 
   // Grass that moves in the wind
-  const blade = new THREE.PlaneGeometry(0.035, 0.26, 1, 3).translate(0, 0.13, 0);
+  const blade = new THREE.PlaneGeometry(0.024, 0.26, 1, 3).translate(0, 0.13, 0);
   const tip = blade.getAttribute('position');
   for (let i = 0; i < tip.count; i += 1) {
     const at = tip.getY(i) / 0.26;
@@ -151,7 +199,7 @@ export function createGardenView(canvas: HTMLCanvasElement, hour: number) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vTip;')
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'))
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 0.55 + vTip * 0.75;');
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 0.3 + vTip * 1.05;');
   };
   const grass = new THREE.InstancedMesh(blade, grassSkin, BLADES);
   const pose = new THREE.Object3D();
@@ -167,27 +215,10 @@ export function createGardenView(canvas: HTMLCanvasElement, hour: number) {
     grass.setMatrixAt(i, pose.matrix);
     grass.setColorAt(i, green.clone().lerp(warm, random() ** 2 * 0.8));
   }
+  grass.instanceMatrix.needsUpdate = true;
   grass.frustumCulled = false;
   grass.receiveShadow = true;
   scene.add(grass);
-
-  // Small daisies between the plants
-  const petals = new THREE.CircleGeometry(0.05, 9).rotateX(-1.2);
-  const daisies = new THREE.InstancedMesh(petals, new THREE.MeshStandardMaterial({ color: '#fffaf0', side: THREE.DoubleSide, emissive: '#ffffff', emissiveIntensity: 0.08 }), 150);
-  const hearts = new THREE.InstancedMesh(new THREE.SphereGeometry(0.018, 10, 8), new THREE.MeshStandardMaterial({ color: '#f0bf3a' }), 150);
-  for (let i = 0; i < 150; i += 1) {
-    const [angle, far] = [random() * 6.283, 2 + random() * 8];
-    const [x, z] = [Math.cos(angle) * far, Math.sin(angle) * far];
-    pose.position.set(x, rise(x, z) + 0.17 + random() * 0.08, z);
-    pose.rotation.set(0, random() * 6.283, 0);
-    pose.scale.setScalar(0.7 + random() * 0.6);
-    pose.updateMatrix();
-    daisies.setMatrixAt(i, pose.matrix);
-    pose.position.y += 0.012;
-    pose.updateMatrix();
-    hearts.setMatrixAt(i, pose.matrix);
-  }
-  scene.add(daisies, hearts);
 
   const plants = GARDEN_NOTES.map(({ plant: id }, i) => {
     const angle = (i / GARDEN_NOTES.length) * Math.PI * 2;
@@ -211,10 +242,13 @@ export function createGardenView(canvas: HTMLCanvasElement, hour: number) {
     return { ...VIEWS[id], place, plant, angle, glow, amount: SHOOT, target: SHOOT };
   });
 
+  const meadow = createMeadow(plants.map(({ place }, i) => ({ id: GARDEN_NOTES[i].plant, x: place.position.x, z: place.position.z })), rise, time);
+  scene.add(meadow.group);
+
   scene.add(new THREE.HemisphereLight(look.top, '#5f7340', 0.75 * look.air + 0.25));
   const sun = new THREE.DirectionalLight(look.light, look.power);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(3072, 3072);
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.02;
   sun.shadow.radius = 5;
@@ -257,10 +291,11 @@ export function createGardenView(canvas: HTMLCanvasElement, hour: number) {
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
     },
-    /** `amount` is 0 for a shoot and 1 for a plant in bloom. */
-    setGrowth(index: number, amount: number, now = false) {
+    /** `heard` is 0 for a shoot and 1 for a plant in bloom. After 1, wildflowers grow around the plant. */
+    setGrowth(index: number, heard: number, now = false) {
       const plant = plants[index];
-      plant.target = SHOOT + (1 - SHOOT) * amount;
+      meadow.setFlowers(index, flowersFor(heard), now);
+      plant.target = SHOOT + (1 - SHOOT) * Math.min(1, heard);
       if (now) {
         plant.amount = plant.target;
         plant.plant.grow(plant.amount);
@@ -285,6 +320,8 @@ export function createGardenView(canvas: HTMLCanvasElement, hour: number) {
         item.glow.material.opacity = young * (look.night ? 1 : 0.55) * (1 - Math.min(1, page) * 0.5) * (0.34 + (calm ? 0 : Math.sin(seconds * 1.6 + item.angle * 5) * 0.1));
         item.glow.scale.setScalar(1.7 + (1 - Math.min(1, page)) * 2.2);
       }
+
+      meadow.grow(dt);
 
       const last = plants.length - 1;
       const at = Math.max(0, Math.min(last, page - 1));
@@ -341,10 +378,15 @@ export function createGardenView(canvas: HTMLCanvasElement, hour: number) {
       lights.geometry.attributes.position.needsUpdate = true;
 
       renderer.render(scene, camera);
-      slow = dt > 0.03 && dt < 0.1 ? slow + 1 : Math.max(0, slow - 1);
-      if (slow > 40 && sharpness > 1) {
-        sharpness = Math.max(1, sharpness * 0.8);
+      // A phone in Low Power Mode draws 30 pictures each second. That is not slow, so keep the garden sharp.
+      slow = dt > 0.042 && dt < 0.1 ? slow + 1 : Math.max(0, slow - 1);
+      if (slow > 40 && (grass.count > FEWER_BLADES || sharpness > 1.5)) {
         slow = 0;
+        if (grass.count > FEWER_BLADES) {
+          grass.count = FEWER_BLADES;
+          return;
+        }
+        sharpness = Math.max(1.5, sharpness * 0.8);
         renderer.setPixelRatio(sharpness);
         renderer.setSize(size.width, size.height, false);
       }

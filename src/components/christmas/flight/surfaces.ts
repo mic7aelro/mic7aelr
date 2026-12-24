@@ -446,8 +446,11 @@ const CARD: Record<Card, (ctx: CanvasRenderingContext2D, random: () => number) =
 export function card(kind: Card, color = '#ffffff') {
   let image = cards.get(kind);
   if (!image) {
-    image = canvas(512);
+    // The camera of the garden is near the leaves, so their pictures are larger.
+    const large = ['mango', 'avocado', 'olive', 'jasmine'].includes(kind) ? 2 : 1;
+    image = canvas(512 * large);
     const ctx = image.getContext('2d');
+    ctx?.scale(large, large);
     if (ctx) CARD[kind](ctx, seededRandom(kind.charCodeAt(1)));
     cards.set(kind, image);
   }

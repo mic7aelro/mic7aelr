@@ -4,6 +4,7 @@ import { ArrowLeft, Pause, Plant, Play } from '@phosphor-icons/react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { GARDEN_NOTES } from '@/data/garden';
+import { flowersFor } from '@/lib/garden-save';
 import { BackLink } from '../BackLink';
 import { useBrowserColor } from '../useBrowserColor';
 import { createGardenView, type GardenView } from './garden-view';
@@ -15,7 +16,7 @@ const RING = 2 * Math.PI * 34;
 
 /** Mom's garden. Page 0 shows all the plants. Each next page shows one plant and its voice note. */
 export function Garden() {
-  const { files, voice, grown, problem, toggle } = useVoices();
+  const { files, voice, heard, problem, toggle } = useVoices();
   const [page, setPage] = useState(0);
   const [failed, setFailed] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -60,10 +61,10 @@ export function Garden() {
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
-    const first = firstRef.current && Object.keys(grown).length > 0;
-    GARDEN_NOTES.forEach(({ id }, i) => view.setGrowth(i, grown[id] ?? 0, first));
+    const first = firstRef.current && Object.keys(heard).length > 0;
+    GARDEN_NOTES.forEach(({ id }, i) => view.setGrowth(i, heard[id] ?? 0, first));
     if (first) firstRef.current = false;
-  }, [grown]);
+  }, [heard]);
 
   const playing = voice && !voice.paused ? voice.id : null;
   useEffect(() => {
@@ -95,12 +96,12 @@ export function Garden() {
         <section className={styles.page} aria-label="All plants">
           <div className={styles.words}>
             <h1>Mom&rsquo;s garden</h1>
-            <p>{failed ? 'This browser cannot draw the garden. You can still play each note.' : 'Each voice makes a plant grow.'}</p>
+            <p>{failed ? 'This browser cannot draw the garden. You can still play each note.' : 'Each voice makes a plant grow. Play it again, and wildflowers grow.'}</p>
             <ol className={styles.list}>
               {GARDEN_NOTES.map(({ id, title }, i) => (
                 <li key={id}>
                   <button type="button" onClick={() => goTo(i + 1)}>
-                    <Plant weight={(grown[id] ?? 0) > 0.98 ? 'fill' : 'light'} aria-hidden="true" />
+                    <Plant weight={(heard[id] ?? 0) > 0.98 ? 'fill' : 'light'} aria-hidden="true" />
                     <span>{title.split('\n')[0]}</span>
                   </button>
                 </li>
@@ -112,7 +113,10 @@ export function Garden() {
         {GARDEN_NOTES.map(({ id, title, moment, plantName, link }, i) => {
           const now = voice?.id === id ? voice : null;
           const isPlaying = playing === id;
-          const done = (grown[id] ?? 0) > 0.98;
+          const done = (heard[id] ?? 0) > 0.98;
+          // After the end, the text tells Mom what has grown.
+          const hasEnded = !!now?.paused && now.time >= now.length - 0.05;
+          const flowers = Math.floor(flowersFor(heard[id] ?? 0));
           return (
             <section key={id} className={styles.page} aria-label={title.replace('\n', ' ')} inert={page !== i + 1}>
               <div className={styles.words}>
@@ -129,8 +133,9 @@ export function Garden() {
                     </button>
                     <p>
                       {problem && page === i + 1 ? 'The sound did not start. Tap again.'
-                        : now?.length ? `${clock(now.time)} of ${clock(now.length)}`
-                          : done ? `Your ${plantName} has grown` : `Play it to grow your ${plantName}`}
+                        : now?.length && !hasEnded ? `${clock(now.time)} of ${clock(now.length)}`
+                          : flowers ? `${flowers} wildflowers grow around your ${plantName}`
+                            : done ? `Your ${plantName} has grown. Play it again for wildflowers.` : `Play it to grow your ${plantName}`}
                     </p>
                   </div>
                 )}
