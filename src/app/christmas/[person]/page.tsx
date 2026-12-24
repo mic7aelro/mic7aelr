@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { PresentScene } from '@/components/christmas/PresentScene';
+import { TreeLights } from '@/components/christmas/TreeLights';
 import styles from '@/components/christmas/Christmas.module.css';
 import { CHRISTMAS_PRESENTS } from '@/data/christmas';
 
@@ -30,6 +31,7 @@ export default async function PersonPage({ params }: PersonPageProps) {
 
   return (
     <main className={styles.page}>
+      <TreeLights />
       <PresentScene present={present} greeting={present.greeting ?? 'Merry Christmas'} />
     </main>
   );

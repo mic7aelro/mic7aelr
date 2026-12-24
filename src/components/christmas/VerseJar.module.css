@@ -177,7 +177,14 @@
   overflow-y: auto;
   padding: clamp(2.5rem, 9svh, 6rem) var(--edge) 0;
   outline: none;
-  background: #b3243b;
+  /* The open note keeps its folds. One side of each fold is a little brighter. */
+  background:
+    linear-gradient(90deg, transparent calc(50% - 1.6rem), rgb(60 4 16 / 0.2) 50%, rgb(255 190 198 / 0.16) calc(50% + 1px), transparent calc(50% + 2.4rem)),
+    linear-gradient(transparent calc(33% - 1.6rem), rgb(60 4 16 / 0.18) 33%, rgb(255 190 198 / 0.15) calc(33% + 1px), transparent calc(33% + 2.6rem)),
+    linear-gradient(transparent calc(67% - 1.6rem), rgb(60 4 16 / 0.18) 67%, rgb(255 190 198 / 0.15) calc(67% + 1px), transparent calc(67% + 2.6rem)),
+    radial-gradient(130% 90% at 22% 8%, rgb(255 170 180 / 0.17), transparent 62%),
+    radial-gradient(120% 90% at 84% 100%, rgb(52 2 14 / 0.36), transparent 66%),
+    #b3243b;
   color: #ffffff;
 }
 
@@ -216,7 +223,9 @@
   gap: 1.5rem;
   margin-top: 1.5rem;
   padding-block: 0.8rem max(1rem, env(safe-area-inset-bottom));
-  background: #b3243b;
+  background: linear-gradient(transparent, rgb(150 26 46 / 0.94) 46%);
+  margin-inline: calc(var(--edge) * -1);
+  padding-inline: var(--edge);
 }
 
 @media (prefers-reduced-motion: no-preference) {

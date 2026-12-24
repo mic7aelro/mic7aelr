@@ -3,6 +3,7 @@
   --christmas-background: #10241e;
   --christmas-text: #eef4f2;
   --christmas-muted: #b4c6c0;
+  --christmas-glow: #1c3c31;
   --christmas-shadow: rgb(3 14 10 / 0.5);
   --gift-background: #f7faf9;
   --gift-text: #b3243b;
@@ -11,11 +12,28 @@
   --page-side: 1.5rem;
   --page-bottom: 2rem;
 
+  position: relative;
+  isolation: isolate;
   min-height: 100svh;
   overflow: clip;
   padding: var(--page-top) var(--page-side) var(--page-bottom);
-  background: var(--christmas-background);
+  background: radial-gradient(120% 60% at 72% 58%, var(--christmas-glow), transparent 70%) var(--christmas-background);
   color: var(--christmas-text);
+}
+
+/* The lights of a tree, far behind the presents */
+.lights,
+.lights canvas {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+:global(html[data-theme='light']) .lights {
+  display: none;
 }
 
 /* The page does not bounce when a swipe goes past its end. */
@@ -27,6 +45,7 @@
   --christmas-background: #dce8e4;
   --christmas-text: #14302a;
   --christmas-muted: #41594f;
+  --christmas-glow: #eef5f2;
   --christmas-shadow: rgb(24 62 50 / 0.3);
 }
 
@@ -77,7 +96,7 @@
   /* The text of the gift uses the size of this box. */
   container-type: size;
   aspect-ratio: var(--shape);
-  box-shadow: 0 1.1rem 2.2rem -0.6rem var(--christmas-shadow);
+  box-shadow: 0 0.25rem 0.5rem -0.1rem var(--christmas-shadow), 0 1.1rem 1.6rem -0.5rem var(--christmas-shadow), 0 2.4rem 3.4rem -1rem var(--christmas-shadow);
 }
 
 /* The present fits in the height that the other content leaves. */
@@ -229,6 +248,17 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .lights canvas {
+    animation: twinkle 5.5s ease-in-out infinite alternate;
+  }
+
+  .lights canvas:nth-child(2) { animation-duration: 7.7s; animation-delay: -3s; }
+  .lights canvas:nth-child(3) { animation-duration: 9.1s; animation-delay: -6s; }
+
+  @keyframes twinkle {
+    from { opacity: 0.45; }
+  }
+
   /* A closed present moves a little now and then, so it asks for a touch. */
   .box[data-stage='wrapped'][data-ready='true'] {
     transform-origin: 50% 100%;
