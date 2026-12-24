@@ -47,8 +47,14 @@ export function Closet({ items, looks, chosen, addressOf, message, waiting, read
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
+    if (!dialog || dialog.open) return;
+    dialog.showModal();
+    // Without this, the first button gets the focus and a white frame.
+    dialog.querySelector('h2')?.focus({ preventScroll: true });
   }, []);
+
+  // The closet keeps this link for the photo that comes next. An empty box shows the Paste button again.
+  useEffect(() => { if (waiting) setLink(''); }, [waiting]);
 
   /** With an empty box, the button reads the clipboard. It can hold a link or a copied photo. */
   async function addLink(event: FormEvent) {
@@ -59,7 +65,9 @@ export function Closet({ items, looks, chosen, addressOf, message, waiting, read
         for (const entry of await navigator.clipboard.read()) {
           const type = entry.types.find((name) => name.startsWith('image/'));
           if (type) return onFiles([new File([await entry.getType(type)], 'pasted', { type })]);
-          if (entry.types.includes('text/plain')) text = await (await entry.getType('text/plain')).text();
+          // On an iPhone, a copied photo of a shop often gives only its address.
+          const words = ['text/uri-list', 'text/plain'].find((name) => entry.types.includes(name));
+          if (words) text = await (await entry.getType(words)).text();
         }
       } catch {
         // The person or the browser refused the clipboard. The person can still use the box.
@@ -102,18 +110,18 @@ export function Closet({ items, looks, chosen, addressOf, message, waiting, read
   return (
     <dialog ref={dialogRef} className={styles.closet} aria-label="Closet" onClose={onClose} onCancel={(event) => { if (opened) { event.preventDefault(); setOpenId(null); } }}>
       <header className={styles.top}>
-        <h2>Closet</h2>
+        <h2 tabIndex={-1}>Closet</h2>
         <button type="button" onClick={() => dialogRef.current?.close()}>Done</button>
       </header>
 
       <div className={styles.inside} data-lenis-prevent>
         <form className={styles.link} onSubmit={(event) => void addLink(event)}>
-          <label htmlFor="shop-link">Add from a shop link</label>
+          <label htmlFor="shop-link">Add from a shop</label>
           <div>
             <input ref={linkRef} id="shop-link" type="text" inputMode="url" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="https://" value={link} onChange={(event) => setLink(event.target.value)} />
             <button type="submit" disabled={reading}>{reading ? 'Looking' : link.trim() ? 'Add' : 'Paste'}</button>
           </div>
-          <p role="status">{reading ? 'Jev looks for the best photo.' : message ?? 'Some shops do not share photos. A screenshot always works.'}</p>
+          <p role="status">{reading ? 'Jev looks for the best photo.' : message ?? 'Copy a photo or a link in a shop, then tap Paste. A screenshot also works.'}</p>
           {waiting && !reading && (
             <label className={styles.shot}>
               Add the {waiting.shop} screenshot

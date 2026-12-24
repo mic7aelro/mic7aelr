@@ -6,7 +6,7 @@ import { isChristmasConfigured } from '@/lib/mongodb';
 import { fetchPublic } from '@/lib/public-fetch';
 import { clientAddress, createRateLimiter } from '@/lib/rate-limit';
 import { readJsonBody } from '@/lib/read-json-body';
-import { isShelf, readShopLink, readShopPage, SHELVES, shopName, type Shelf, type ShopItem } from '@/lib/shop-link';
+import { isPhotoLink, isShelf, photosOfCode, readShopLink, readShopPage, SHELVES, shopName, type Shelf, type ShopItem } from '@/lib/shop-link';
 
 export const maxDuration = 60;
 
@@ -82,13 +82,18 @@ export async function POST(request: Request) {
 
   const shop = shopName(link);
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(25_000)]);
-  const refused = () => problem(`${shop} does not share its photos with this closet. Take a screenshot of the item and add it here.`, 422, { shop, link: link.href });
+  const help = isPhotoLink(link) ? null : {
+    Zara: 'Zara shares its photos, but not its links. Open the item, hold its photo and tap Copy. Then tap Paste here.',
+    Coach: 'Choose a color at Coach, then copy the link again. A screenshot also works.',
+  }[shop];
+  const refused = () => problem(help ?? `${shop} does not share its photos with this closet. Take a screenshot of the item and add it here.`, 422, { shop, link: link.href });
   try {
-    const page = await fetchPublic(link, LARGEST_PAGE, signal);
-    if (page.status !== 200) return refused();
-    const isPhoto = page.type.startsWith('image/');
-    const { title, site, pictures } = isPhoto ? { title: '', site: '', pictures: [] } : readShopPage(page.body.toString('utf8'), page.url);
-    const photos = (isPhoto ? [await readPhoto(page.body)] : await Promise.all(pictures.map((url) => loadPhoto(url, signal)))).filter((photo) => photo !== null);
+    const code = photosOfCode(link);
+    const page = code ? null : await fetchPublic(link, LARGEST_PAGE, signal);
+    if (page && page.status !== 200) return refused();
+    const isPhoto = page?.type.startsWith('image/');
+    const { title, site, pictures } = !page || isPhoto ? { title: '', site: '', pictures: [], ...code } : readShopPage(page.body.toString('utf8'), page.url);
+    const photos = (page && isPhoto ? [await readPhoto(page.body)] : await Promise.all(pictures.map((url) => loadPhoto(url, signal)))).filter((photo) => photo !== null);
     if (!photos.length) return refused();
     const { best, shelf } = await choose(title, photos);
     const item: ShopItem = { title, shop: shopName(link, site), shelf, image: `data:image/jpeg;base64,${photos[best].full.toString('base64')}` };

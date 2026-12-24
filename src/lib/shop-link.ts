@@ -41,11 +41,14 @@ export function readShopLink(text: unknown): URL | null {
 /**
  * Shops that gave a photo to the live site on 2026-12-24. A shop can change this at any time.
  * The logos come from the public servers of the shops and of Wikimedia, so this repository holds no logos.
+ * Revolve and Coach have no public logo file with a clear background, so their names show.
  * `ratio` is the width of the logo divided by its height.
  */
 export const SHOPS = [
   { name: 'Gap', host: 'gap.com', logo: 'https://www.gap.com/Asset_Archive/GPWeb/content/0030/015/725/assets/logo/logo_gap--light.svg', ratio: 1.34 },
   { name: 'Reformation', host: 'thereformation.com', logo: 'https://www.thereformation.com/on/demandware.static/Sites-reformation-us-Site/-/default/dw58c35c8f/images/logo-footer.svg', ratio: 7.44 },
+  { name: 'Revolve', host: 'revolve.com', logo: null, ratio: 1 },
+  { name: 'Coach', host: 'coach.com', logo: null, ratio: 1 },
   { name: 'Nike', host: 'nike.com', logo: 'https://upload.wikimedia.org/wikipedia/commons/a/a6/Logo_NIKE.svg', ratio: 2.81 },
   { name: 'Steve Madden', host: 'stevemadden.com', logo: 'https://upload.wikimedia.org/wikipedia/commons/f/f9/Steve_Madden_logo.svg', ratio: 6.47 },
   { name: 'Alo Yoga', host: 'aloyoga.com', logo: 'https://upload.wikimedia.org/wikipedia/commons/2/29/Alo_Yoga_logo.svg', ratio: 1.47 },
@@ -62,13 +65,40 @@ export const SHOPS = [
   { name: "Rothy's", host: 'rothys.com', logo: 'https://rothys.com/cdn/shop/files/Rothy_s-Logo.svg', ratio: 6.92 },
 ] as const;
 
+/** Zara refuses the server, but its photo server answers. On an iPhone, a copied photo gives its address. */
+export const ZARA = { name: 'Zara', host: 'zara.com', logo: 'https://upload.wikimedia.org/wikipedia/commons/f/fd/Zara_Logo.svg', ratio: 2.38 } as const;
+
+const PHOTO_SERVERS: Record<string, string> = { 'static.zara.net': 'Zara', 'coach.scene7.com': 'Coach', 'assets.michaelkors.com': 'Michael Kors', 'revolveassets.com': 'Revolve' };
+const photoShop = ({ hostname }: URL) => Object.entries(PHOTO_SERVERS).find(([host]) => hostname === host || hostname.endsWith(`.${host}`))?.[1];
+/** True when a link opens one photo and not the page of an item */
+export const isPhotoLink = (url: URL) => Boolean(photoShop(url)) || /\.(?:jpe?g|png|webp|avif)$/i.test(url.pathname);
+
+const titleOf = (words: string) => (words ? words[0].toUpperCase() + words.slice(1).replace(/-/g, ' ') : '').slice(0, 90);
+/**
+ * Revolve and Coach refuse the server, but their photo servers answer. The address of a photo uses the code of the item, and the link holds this code.
+ * A Coach link has the code of the color only after a person chooses a color.
+ */
+export function photosOfCode(url: URL): { title: string; pictures: URL[] } | null {
+  const shop = shopName(url);
+  if (shop === 'Revolve') {
+    const [, title, code] = /\/([a-z0-9-]*)\/dp\/([A-Z0-9]+-[A-Z0-9]+)(?:\/|$)/.exec(url.pathname) ?? [];
+    return code ? { title: titleOf(title), pictures: [1, 2, 3].map((view) => new URL(`https://is4.revolveassets.com/images/p4/n/z/${code}_V${view}.jpg`)) } : null;
+  }
+  if (shop === 'Coach') {
+    const [, style, color] = /\/([A-Z0-9]+)-([A-Z0-9]+(?:%2F[A-Z0-9]+)?)\.html$/i.exec(url.pathname) ?? [];
+    const title = /\/products\/([a-z0-9-]+)\//.exec(url.pathname)?.[1] ?? '';
+    return color ? { title: titleOf(title), pictures: [new URL(`https://coach.scene7.com/is/image/Coach/${`${style}_${color.replace(/%2F/i, '')}`.toLowerCase()}_a0?wid=1100`)] } : null;
+  }
+  return null;
+}
+
 const COUNTRY = /^(?:www\d?|us|uk|ca|m|shop|store|en)\./;
 /** A short name for a shop, for example Zara */
 export function shopName(url: URL, given = '') {
   let host = url.hostname.toLowerCase();
   while (COUNTRY.test(host) && host.split('.').length > 2) host = host.replace(COUNTRY, '');
-  const known = SHOPS.find((shop) => shop.host === host);
-  if (known) return known.name;
+  const known = [...SHOPS, ZARA].find((shop) => shop.host === host)?.name ?? photoShop(url);
+  if (known) return known;
   // A page can give the correct name of its shop.
   if (given.length > 1 && given.length <= 24) return given;
   const [name] = host.split('.');
