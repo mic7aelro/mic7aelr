@@ -48,7 +48,7 @@ const TEAMS: Record<string, string> = {
   HOU: 'Texans', IND: 'Colts', JAX: 'Jaguars', KC: 'Chiefs', LAC: 'Chargers', LAR: 'Rams', LV: 'Raiders', MIA: 'Dolphins', MIN: 'Vikings', NE: 'Patriots', NO: 'Saints', NYG: 'Giants',
   PHI: 'Eagles', PIT: 'Steelers', SEA: 'Seahawks', SF: '49ers', TB: 'Buccaneers', TEN: 'Titans or Oilers', WAS: 'Washington',
 };
-const GROUPS: Record<string, string> = {
+export const GROUPS: Record<string, string> = {
   QB: 'Quarterback', RB: 'Running back', WR: 'Wide receiver', TE: 'Tight end', OL: 'Offensive line', DL: 'Defensive line', LB: 'Linebacker', DB: 'Defensive back', K: 'Kicker or punter',
 };
 /** The draft data starts in 1980, and the season data starts in 1999. The clues say so. */
@@ -110,9 +110,6 @@ export function makeGrid(seed: number): Grid {
 /** The number of a day, in the time zone of the player */
 export const dayNumber = (date: Date) => Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
 export const dailyGrid = (day: number) => makeGrid(day * 7919 + 12);
-
-/** A player whom few fans remember gives more points. */
-export const pointsFor = ({ known }: GridPlayer) => [100, 90, 80, 70, 60, 50, 45, 40, 35, 30][Math.max(0, Math.min(9, known))];
 
 export type Verdict = 'right' | 'wrong' | 'unknown';
 

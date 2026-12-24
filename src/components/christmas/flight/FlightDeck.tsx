@@ -13,6 +13,7 @@ import {
 import { songsForMenu, songsForMission, type Song } from '@/lib/flight/playlist';
 import { createFlight, flightResult, stepFlight, type FlightResult, type FlightState } from '@/lib/flight/sim';
 import { createTiltFilter, findTurn, poseFromGravity, readGravity, steerFromPose, type Gravity, type TiltPose } from '@/lib/flight/tilt';
+import { BackLink } from '../BackLink';
 import { useBrowserColor } from '../useBrowserColor';
 import { createSound, type Sound } from './sound';
 import { useMusic } from './useMusic';
@@ -478,11 +479,13 @@ export function FlightDeck() {
         <h2>Turn your phone sideways</h2>
         <p>The game works only on a wide screen.</p>
         {canLock && <button type="button" className={styles.secondary} onClick={() => rootRef.current && void lockScreen(rootRef.current)}>Turn it for me</button>}
+        <BackLink />
       </div>
 
       {screen === 'hangar' && (
         <div className={styles.hangar}>
           <header className={styles.title}>
+            <BackLink className={styles.home} />
             <h1>Dad&rsquo;s Flight Deck</h1>
             <p>{save.credits.toLocaleString('en-US')} credits</p>
           </header>

@@ -61,6 +61,20 @@ export function tearTo(tear: Tear, x: number, y: number) {
 /** The torn part of the width, from 0 to 1. */
 export const tornFraction = (tear: Tear) => (tear.first < 0 ? 0 : (tear.last - tear.first) / COLUMNS);
 
+/**
+ * Make the tear at least this wide. The tear grows to the two sides, so an up or down swipe also opens the paper.
+ * The new ends move toward the height of the finger.
+ */
+export function growTear(tear: Tear, fraction: number, y: number) {
+  if (tear.first < 0) return;
+  const target = Math.min(1, fraction);
+  const missing = () => target - tornFraction(tear);
+  const toward = (column: number) => tear.heights[column] + (y - tear.heights[column]) * 0.4;
+  if (missing() > 0) tearTo(tear, tear.last / COLUMNS + missing() / 2, toward(tear.last));
+  if (missing() > 0) tearTo(tear, tear.first / COLUMNS - missing(), toward(tear.first));
+  if (missing() > 0) tearTo(tear, tear.last / COLUMNS + missing(), toward(tear.last));
+}
+
 /** Half of the opening at a point. The opening is widest far from the end of the tear. */
 export function gapAt(tear: Tear, column: number) {
   if (tear.first < 0 || column < tear.first || column > tear.last) return 0;

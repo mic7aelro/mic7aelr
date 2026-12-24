@@ -109,6 +109,17 @@ The `/christmas/jets-grid` route is a grid game about players of the Jets. Each 
 - The roster data starts in 1960, the draft data in 1980 and the season data in 1999. The clues say so where it matters.
 - The team logos come from the public image server of ESPN. This repository holds no logos. If a logo does not load, the name of the team shows.
 
+- `src/lib/jets-rarity.ts` gives each answer a card, from Gold to GOAT. The game estimates how many fans would think of the player. Fewer fans means a better card. A Dark Matter card or better opens from a pack.
+- `src/lib/jets-save.ts` holds the daily grid, the unlimited grid and the history. All of it stays in the browser of the player.
+
+### Pretend phone
+
+The `/christmas/phone` route is a pretend phone. A child calls a friend from the contacts, the phone rings, and the child accepts the call.
+
+- `src/data/phone.ts` lists the friends and their YouTube videos.
+- Each call plays the video in the official player of YouTube, from second 7. The call ends when the video ends. This repository holds no video, sound or picture of the characters.
+- `src/lib/ringtone-synth.ts` makes the ringtone.
+
 ### Garden
 
 The `/christmas/garden` route holds voice notes for Mom. A plant grows while its note plays, and it stays grown after that. The sky follows the time of day.

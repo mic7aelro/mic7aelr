@@ -29,6 +29,8 @@ const GARDEN = { title: 'A garden that grows', link: { href: '/christmas/garden'
 
 const JETS_GRID = { title: 'Your own Jets grid', link: { href: '/christmas/jets-grid', label: 'Take the field' } };
 
+const PHONE = { title: 'Your own phone', link: { href: '/christmas/phone', label: 'Pick it up' } };
+
 const FLIGHT_DECK = { title: 'Your own flight deck', link: { href: '/christmas/flight-deck', label: 'Climb in' } };
 
 export const CHRISTMAS_PRESENTS: ChristmasPresent[] = [
@@ -54,7 +56,7 @@ export const CHRISTMAS_PRESENTS: ChristmasPresent[] = [
     names: ['1era4xrdf52', '1sbxskdtf0j', '0hhihwqbaaq', '1fkmg6aqlry'],
   },
   {
-    id: 'nieces', label: 'My nieces', pattern: 'confetti', seed: 83, gift: { title: 'The gift' },
+    id: 'nieces', label: 'My nieces', pattern: 'confetti', seed: 83, gift: PHONE,
     names: ['1hxblpr8sqi', '163vgvxl0ec'],
   },
 ];

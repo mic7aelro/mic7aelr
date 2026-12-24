@@ -4,6 +4,7 @@ import { ArrowLeft, Pause, Plant, Play } from '@phosphor-icons/react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { GARDEN_NOTES } from '@/data/garden';
+import { BackLink } from '../BackLink';
 import { useBrowserColor } from '../useBrowserColor';
 import { createGardenView, type GardenView } from './garden-view';
 import { useVoices } from './useVoices';
@@ -82,7 +83,7 @@ export function Garden() {
   return (
     <div ref={rootRef} className={styles.garden}>
       <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
-      {page > 0 && (
+      {page === 0 ? <BackLink className={styles.home} /> : (
         <button type="button" className={styles.back} onClick={() => goTo(0)}><ArrowLeft aria-hidden="true" /> All plants</button>
       )}
       <div
