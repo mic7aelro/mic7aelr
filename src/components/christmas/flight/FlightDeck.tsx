@@ -10,16 +10,17 @@ import {
   MAX_RANK, SHIPS, UPGRADES, buyUpgrade, campaignOf, finishLevel, newSave, parseSave, upgradeCost, type FlightSave,
 } from '@/lib/flight/save';
 import { createFlight, flightResult, stepFlight, type FlightResult, type FlightState } from '@/lib/flight/sim';
-import { readPose, steerFromPose, type TiltPose } from '@/lib/flight/tilt';
+import { createTiltFilter, findTurn, poseFromGravity, readGravity, steerFromPose, type Gravity, type TiltPose } from '@/lib/flight/tilt';
 import { useBrowserColor } from '../useBrowserColor';
 import { createSound, type Sound } from './sound';
 import { useMusic } from './useMusic';
 import { OUTRO_SECONDS, createFlightView, type FlightView } from './view';
 import styles from './FlightDeck.module.css';
 
-type Screen = 'hangar' | 'missions' | 'upgrades' | 'options' | 'count' | 'flying' | 'paused' | 'result';
+type Screen = 'hangar' | 'missions' | 'upgrades' | 'options' | 'ready' | 'count' | 'flying' | 'paused' | 'result';
 
 const SAVE_KEY = 'flight-deck';
+/** The longest step of the rules, in seconds */
 const STEP = 1 / 60;
 const COUNT_SECONDS = 3;
 
@@ -57,6 +58,8 @@ async function lockScreen(root: HTMLElement) {
   }
 }
 
+const readScreenAngle = () => window.screen.orientation?.angle ?? 0;
+
 function readHud(state: FlightState): Hud {
   const boss = state.entities.find(({ kind }) => kind === 'boss');
   return {
@@ -93,8 +96,13 @@ export function FlightDeck() {
   const screenRef = useRef<Screen>('hangar');
   const saveRef = useRef(save);
   const lossesRef = useRef<Record<string, number>>({});
-  const poseRef = useRef<TiltPose | null>(null);
-  const startPoseRef = useRef<TiltPose | null>(null);
+  /** The newest reading of the sensor, and the smooth one that steers */
+  const rawTiltRef = useRef<Gravity | null>(null);
+  const tiltRef = useRef<Gravity | null>(null);
+  /** The pose that the pilot chose with Start. The ship flies straight in this pose. */
+  const centerRef = useRef<{ pose: TiltPose; turn: number; screenAngle: number } | null>(null);
+  /** The rotation of the picture that gravity showed last */
+  const turnRef = useRef<number | null>(null);
   const pressRef = useRef<{ id: number; startX: number; startY: number; x: number; y: number } | null>(null);
   const keysRef = useRef(new Set<string>());
   const missileRef = useRef(false);
@@ -163,7 +171,7 @@ export function FlightDeck() {
 
     let frame = 0;
     let last = performance.now();
-    let carry = 0;
+    const smooth = createTiltFilter();
     let hudWait = 0;
     let endWait = 0;
 
@@ -171,6 +179,10 @@ export function FlightDeck() {
       frame = requestAnimationFrame(loop);
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
+      if (rawTiltRef.current) {
+        tiltRef.current = smooth(rawTiltRef.current, dt);
+        if (screenRef.current !== 'flying') turnRef.current = findTurn(tiltRef.current, readScreenAngle()) ?? turnRef.current;
+      }
       const state = flightRef.current;
       const current = screenRef.current;
       view.setShip(saveRef.current.ship);
@@ -183,15 +195,15 @@ export function FlightDeck() {
       }
 
       if (current === 'flying') {
-        carry += dt;
         const input = readInput();
         const events: FlightState['events'] = [];
-        while (carry >= STEP) {
+        // Each picture moves the game by the exact time that passed. A fixed step makes the ship jump.
+        const steps = Math.max(1, Math.ceil(dt / STEP - 0.25));
+        for (let i = 0; i < steps; i += 1) {
           state.events = [];
-          stepFlight(state, { ...input, missile: missileRef.current }, STEP);
+          stepFlight(state, { ...input, missile: missileRef.current }, dt / steps);
           missileRef.current = false;
           events.push(...state.events);
-          carry -= STEP;
         }
         state.events = events;
         const sound = soundRef.current;
@@ -215,8 +227,15 @@ export function FlightDeck() {
         }
         if (state.status !== 'flying' && endWait <= 0) endRef.current(state);
       }
+      const waiting = (current === 'ready' || current === 'count') && state.time === 0;
+      if (waiting && current === 'count') {
+        // The ship leans with the phone, so the pilot can feel the center before the flight.
+        const { x, y } = readInput();
+        state.player.vx = x * 4;
+        state.player.vy = y * 3;
+      }
       const still = current === 'paused' || (current === 'count' && state.time > 0);
-      view.drawFlight(state, still ? 0 : dt, current === 'count' && state.time === 0);
+      view.drawFlight(state, still ? 0 : dt, waiting);
       state.events = [];
     };
     frame = requestAnimationFrame(loop);
@@ -226,8 +245,8 @@ export function FlightDeck() {
       const keys = keysRef.current;
       const press = pressRef.current;
       let [x, y] = [0, 0];
-      const [pose, start] = [poseRef.current, startPoseRef.current];
-      if (steering === 'tilt' && pose && start) ({ x, y } = steerFromPose(pose, start, invert));
+      const [tilt, center] = [tiltRef.current, centerRef.current];
+      if (steering === 'tilt' && tilt && center) ({ x, y } = steerFromPose(poseFromGravity(tilt, center.turn), center.pose, invert));
       else if (press) {
         x = (press.x - press.startX) / 64;
         y = ((press.startY - press.y) / 64) * (invert ? -1 : 1);
@@ -251,7 +270,7 @@ export function FlightDeck() {
   useEffect(() => {
     const onTilt = ({ beta, gamma }: DeviceOrientationEvent) => {
       if (beta === null || gamma === null) return;
-      poseRef.current = readPose(beta, gamma, window.screen.orientation?.angle ?? 0);
+      rawTiltRef.current = readGravity(beta, gamma);
     };
     const onKey = (event: KeyboardEvent) => {
       if (screenRef.current !== 'flying') return;
@@ -273,7 +292,15 @@ export function FlightDeck() {
     const onTurn = () => {
       if (upright.matches && (screenRef.current === 'flying' || screenRef.current === 'count')) go('paused');
     };
+    // If the screen turns during a flight, the center is wrong. The pilot must set it again.
+    const onScreenAngle = () => {
+      turnRef.current = null;
+      const center = centerRef.current;
+      if (!center || center.screenAngle === readScreenAngle()) return;
+      if (screenRef.current === 'flying' || screenRef.current === 'count') go('paused');
+    };
     upright.addEventListener('change', onTurn);
+    window.screen.orientation?.addEventListener('change', onScreenAngle);
     window.addEventListener('deviceorientation', onTilt);
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onKey);
@@ -284,14 +311,14 @@ export function FlightDeck() {
       window.removeEventListener('keyup', onKey);
       document.removeEventListener('visibilitychange', onHide);
       upright.removeEventListener('change', onTurn);
+      window.screen.orientation?.removeEventListener('change', onScreenAngle);
     };
   }, [go]);
 
-  // Count down. The pose at the end of the count is the center of the control stick.
+  // Count down.
   useEffect(() => {
     if (screen !== 'count') return;
     if (count === 0) {
-      startPoseRef.current = poseRef.current;
       soundRef.current?.setEngine(0.7);
       go('flying');
       return;
@@ -328,8 +355,8 @@ export function FlightDeck() {
     if (rootRef.current) void lockScreen(rootRef.current);
     const allowed = await tilt;
     // Wait for the first reading of the sensor.
-    if (allowed && saveRef.current.steering === 'tilt' && !poseRef.current) await new Promise((done) => setTimeout(done, 350));
-    const noTilt = saveRef.current.steering === 'tilt' && !poseRef.current;
+    if (allowed && saveRef.current.steering === 'tilt' && !rawTiltRef.current) await new Promise((done) => setTimeout(done, 350));
+    const noTilt = saveRef.current.steering === 'tilt' && !rawTiltRef.current;
     setNotice(noTilt ? 'Tilt is not available here. Drag to steer.' : null);
 
     setMission(number);
@@ -338,6 +365,17 @@ export function FlightDeck() {
     setHud(readHud(flightRef.current));
     missileRef.current = false;
     pressRef.current = null;
+    centerRef.current = null;
+    if (saveRef.current.steering === 'tilt' && !noTilt) go('ready');
+    else countDown();
+  }
+
+  /** The way the pilot holds the phone now becomes the center of the control stick. */
+  function countDown() {
+    const screenAngle = readScreenAngle();
+    const tilt = saveRef.current.steering === 'tilt' ? tiltRef.current ?? rawTiltRef.current : null;
+    const turn = turnRef.current ?? screenAngle;
+    centerRef.current = tilt && { pose: poseFromGravity(tilt, turn), turn, screenAngle };
     setCount(COUNT_SECONDS);
     go('count');
   }
@@ -495,7 +533,7 @@ export function FlightDeck() {
         </Panel>
       )}
 
-      {(inFlight || screen === 'paused') && hud && !hud.done && (
+      {(screen === 'flying' || screen === 'paused') && hud && !hud.done && (
         <div className={styles.hud} aria-hidden={screen === 'paused'}>
           <p data-low={hud.hull <= 30}><span>Hull</span>{hud.hull}</p>
           {level.goal === 'boss' ? <p><span>Giant</span>{hud.boss ?? 100}</p>
@@ -531,14 +569,24 @@ export function FlightDeck() {
         <div className={styles.center} role="status">
           <h2>{goalText(level)}</h2>
           <p className={styles.count}>{count || 'Go'}</p>
-          <p>{notice ?? (save.steering === 'tilt' ? 'Hold the phone in a comfortable way. Tilt to steer. Press to shoot.' : 'Drag to steer and shoot.')}</p>
+          <p>{notice ?? (save.steering === 'tilt' ? 'Tilt to steer. Press to shoot.' : 'Drag to steer and shoot.')}</p>
+        </div>
+      )}
+
+      {screen === 'ready' && (
+        <div className={styles.dialog} role="dialog" aria-label="Get ready">
+          <h2>{goalText(level)}</h2>
+          <p>Hold the phone the way you want to play. Press Start when you are ready.</p>
+          <button type="button" className={styles.primary} onClick={countDown}>Start</button>
+          <button type="button" className={styles.secondary} onClick={leave}>Hangar</button>
         </div>
       )}
 
       {screen === 'paused' && (
         <div className={styles.dialog} role="dialog" aria-label="Paused">
           <h2>Paused</h2>
-          <button type="button" className={styles.primary} onClick={() => { setCount(COUNT_SECONDS); go('count'); }}>Continue</button>
+          {save.steering === 'tilt' && !notice && <p>Hold the phone the way you want to play. Then press Continue.</p>}
+          <button type="button" className={styles.primary} onClick={countDown}>Continue</button>
           <button type="button" className={styles.secondary} onClick={leave}>Leave the mission</button>
         </div>
       )}

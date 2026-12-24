@@ -96,10 +96,11 @@ The `/christmas/verse-jar` route takes any word and gives a Bible verse. It uses
 
 ### Flight deck
 
-The `/christmas/flight-deck` route is a flight game. The pilot tilts the phone to steer and presses the screen to shoot. The game works only on a wide screen.
+The `/christmas/flight-deck` route is a flight game. The pilot tilts the phone to steer and presses the screen to shoot. The game works only on a wide screen. Before a mission, the pilot holds the phone in a comfortable way and presses Start. That position is the center of the steering.
 
 - `src/lib/flight/levels.ts` builds the missions. Each of the two campaigns has 45 missions.
 - `src/lib/flight/sim.ts` holds the rules. It draws nothing, so `flight.test.ts` can fly every mission with a test pilot.
+- `src/lib/flight/tilt.ts` turns the angles of the phone into steering and removes the shake of the hand.
 - `src/components/christmas/flight` draws the ships and the worlds, and makes the sound effects.
 - `FLIGHT_MESSAGES` in `src/data/christmas.ts` holds messages that show after a mission.
 
