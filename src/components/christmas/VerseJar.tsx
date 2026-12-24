@@ -5,6 +5,7 @@ import {
   useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent,
 } from 'react';
 import { VERSES, type VerseReference } from '@/data/verses';
+import { allowMotion, isApple } from '@/lib/motion-permission';
 import { createShakeMeter, gravityOnScreen } from '@/lib/shake';
 import { SUGGESTED_WORDS, findVerses, needsHelpLine, nextVerse } from '@/lib/verse-match';
 import {
@@ -14,24 +15,6 @@ import { BackLink } from './BackLink';
 import { useBrowserColor } from './useBrowserColor';
 import { useInputWithoutUndo } from './useInputWithoutUndo';
 import styles from './VerseJar.module.css';
-
-/** iOS asks the person before a page can read the motion of the phone. */
-type MotionEventWithPermission = typeof DeviceMotionEvent & { requestPermission?: () => Promise<string> };
-
-/** Every iPhone browser uses WebKit, and WebKit reports the opposite sign for gravity. */
-const isApple = () => navigator.vendor.startsWith('Apple');
-
-async function allowMotion(): Promise<boolean> {
-  if (typeof DeviceMotionEvent === 'undefined' || !window.matchMedia('(pointer: coarse)').matches) return false;
-  // Some Chrome versions also have this question.
-  const motionEvent = DeviceMotionEvent as MotionEventWithPermission;
-  if (typeof motionEvent.requestPermission !== 'function') return true;
-  try {
-    return (await motionEvent.requestPermission()) === 'granted';
-  } catch {
-    return false;
-  }
-}
 
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const limit = (value: number, size: number) => Math.max(-size, Math.min(size, value));
