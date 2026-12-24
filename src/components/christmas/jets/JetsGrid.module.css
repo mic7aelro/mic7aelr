@@ -43,6 +43,29 @@
   letter-spacing: -0.02em;
 }
 
+.top h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.logo {
+  object-fit: contain;
+}
+
+.top .logo {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+/* The logo is above the name of the team. */
+.board th .logo {
+  display: block;
+  width: clamp(2.5rem, 12.5vw, 4rem);
+  height: clamp(2.5rem, 12.5vw, 4rem);
+  margin: 0 auto 0.15rem;
+}
+
 .icon {
   display: grid;
   flex: none;
