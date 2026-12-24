@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GARDEN_NOTES, type PlantId } from '@/data/garden';
 import { seededRandom } from '@/lib/paper-tear';
+import { shadowType } from '../flight/build';
 import { glowTexture } from '../flight/models';
 import { createPlant } from './plants';
 
@@ -67,7 +68,7 @@ export function createGardenView(canvas: HTMLCanvasElement, hour: number) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = shadowType();
   let sharpness = Math.min(window.devicePixelRatio || 1, 2.5);
   let slow = 0;
   let size = { width: 1, height: 1 };

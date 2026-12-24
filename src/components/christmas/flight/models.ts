@@ -25,7 +25,10 @@ function flame(color: string, radius: number, length: number) {
 
 let glowImage: HTMLCanvasElement | null = null;
 
-/** A round light with a soft edge. */
+/**
+ * A round light with a soft edge. Use it only with additive blending. The image has a black background and no
+ * transparent parts, because Safari shows colored dots in parts that are almost transparent.
+ */
 export function glowTexture() {
   if (!glowImage) {
     glowImage = document.createElement('canvas');
@@ -34,10 +37,7 @@ export function glowTexture() {
     const ctx = glowImage.getContext('2d');
     if (ctx) {
       const soft = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-      soft.addColorStop(0, 'rgba(255, 255, 255, 1)');
-      soft.addColorStop(0.18, 'rgba(255, 255, 255, 0.7)');
-      soft.addColorStop(0.45, 'rgba(255, 255, 255, 0.18)');
-      soft.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      for (const [at, light] of [[0, 255], [0.18, 178], [0.45, 46], [0.7, 12], [1, 0]]) soft.addColorStop(at, `rgb(${light}, ${light}, ${light})`);
       ctx.fillStyle = soft;
       ctx.fillRect(0, 0, 128, 128);
     }

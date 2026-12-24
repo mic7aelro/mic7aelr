@@ -4,6 +4,9 @@ import { seededRandom } from '@/lib/paper-tear';
 
 /** Tools that build models from simple shapes. */
 
+/** Safari draws soft shadows as one dark area, so Apple devices use the simple type. */
+export const shadowType = () => (navigator.vendor.startsWith('Apple') ? THREE.BasicShadowMap : THREE.PCFShadowMap);
+
 export type Point = [number, number];
 
 export function add(group: THREE.Object3D, geometry: THREE.BufferGeometry, mat: THREE.Material, position = [0, 0, 0], rotation = [0, 0, 0]) {

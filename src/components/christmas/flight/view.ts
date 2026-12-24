@@ -3,6 +3,7 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { SectorId } from '@/lib/flight/levels';
 import { campaignOf, type AwardShip, type ShipId } from '@/lib/flight/save';
 import { findTarget, isEnemy, type Entity, type FlightState } from '@/lib/flight/sim';
+import { shadowType } from './build';
 import { PARTY_COLORS, SHOT_COLORS, TRAILS, createEnemy, createMissile, createRepair, createShip, glowTexture, type EnemyKind } from './models';
 import { createCarrier } from './props';
 import { hotDog } from './recliner';
@@ -49,7 +50,7 @@ export function createFlightView(canvas: HTMLCanvasElement) {
 
   // The ship makes shadows on itself.
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = shadowType();
 
   // The paint and the glass reflect the sky and the ground of the world.
   const environment = new THREE.PMREMGenerator(renderer);
