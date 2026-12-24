@@ -1,9 +1,9 @@
-/* The colors of the card tiers. Each one sets the background, the border and the text. */
-.gold { --card: linear-gradient(155deg, #a87a1c, #63450c); --edge-color: #e8bd55; --ink: #ffffff; --shine: #ffd76a; }
-.amethyst { --card: linear-gradient(155deg, #7d49ba, #41206f); --edge-color: #b98bf0; --ink: #ffffff; --shine: #c9a2ff; }
-.diamond { --card: linear-gradient(155deg, #2f7fa8, #143f5c); --edge-color: #8fd6f5; --ink: #ffffff; --shine: #a9e4ff; }
-.pink { --card: linear-gradient(155deg, #c0478a, #6d1c4b); --edge-color: #ff9fd0; --ink: #ffffff; --shine: #ffb3da; }
-.opal { --card: linear-gradient(140deg, #1f7a78 5%, #5146a8 48%, #a03f86 92%); --edge-color: #b7f5ec; --ink: #ffffff; --shine: #b7f5ec; }
-.dark { --card: radial-gradient(120% 80% at 20% 10%, #5a22b8, transparent 60%), radial-gradient(100% 80% at 90% 95%, #2a3fc0, transparent 58%), #0d0718; --edge-color: #a074ff; --ink: #ffffff; --shine: #9a66ff; }
-.invincible { --card: radial-gradient(110% 80% at 80% 5%, #c9261a, transparent 62%), linear-gradient(160deg, #4d0a06, #160302); --edge-color: #ff7a66; --ink: #ffffff; --shine: #ff5b45; }
-.goat { --card: linear-gradient(150deg, #fffaf0, #f3dc9c 55%, #dcb24c); --edge-color: #ffffff; --ink: #2b1e04; --shine: #ffe59a; }
+/* The colors of the card tiers. Each one sets the background, the border, the text and the strip behind a name. */
+.gold { --card: linear-gradient(155deg, #a87a1c, #63450c); --edge-color: #e8bd55; --ink: #ffffff; --shine: #ffd76a; --strip: rgb(70 47 6 / 0.88); }
+.amethyst { --card: linear-gradient(155deg, #7d49ba, #41206f); --edge-color: #b98bf0; --ink: #ffffff; --shine: #c9a2ff; --strip: rgb(48 22 84 / 0.88); }
+.diamond { --card: linear-gradient(155deg, #2f7fa8, #143f5c); --edge-color: #8fd6f5; --ink: #ffffff; --shine: #a9e4ff; --strip: rgb(14 48 72 / 0.88); }
+.pink { --card: linear-gradient(155deg, #c0478a, #6d1c4b); --edge-color: #ff9fd0; --ink: #ffffff; --shine: #ffb3da; --strip: rgb(82 18 56 / 0.88); }
+.opal { --card: linear-gradient(140deg, #1f7a78 5%, #5146a8 48%, #a03f86 92%); --edge-color: #b7f5ec; --ink: #ffffff; --shine: #b7f5ec; --strip: rgb(52 38 110 / 0.86); }
+.dark { --card: radial-gradient(120% 80% at 20% 10%, #5a22b8, transparent 60%), radial-gradient(100% 80% at 90% 95%, #2a3fc0, transparent 58%), #0d0718; --edge-color: #a074ff; --ink: #ffffff; --shine: #9a66ff; --strip: rgb(10 5 20 / 0.86); }
+.invincible { --card: radial-gradient(110% 80% at 80% 5%, #c9261a, transparent 62%), linear-gradient(160deg, #4d0a06, #160302); --edge-color: #ff7a66; --ink: #ffffff; --shine: #ff5b45; --strip: rgb(30 5 3 / 0.86); }
+.goat { --card: linear-gradient(150deg, #fffaf0, #f3dc9c 55%, #dcb24c); --edge-color: #ffffff; --ink: #2b1e04; --shine: #ffe59a; --strip: rgb(255 247 224 / 0.9); }

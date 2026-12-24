@@ -2,6 +2,7 @@
 
 import gsap from 'gsap';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { faceOf } from '@/lib/jets-faces';
 import { GROUPS, type GridPlayer } from '@/lib/jets-grid';
 import { rankOf, shareText, type Card } from '@/lib/jets-rarity';
 import { seededRandom } from '@/lib/paper-tear';
@@ -26,8 +27,10 @@ const yearsText = ({ jetYears }: GridPlayer) => (jetYears.length === 1 ? `Jet in
 export function PackRip({ player, card, play, onClose }: {
   player: GridPlayer; card: Card; play: (sound: CrowdSound) => (() => void) | undefined; onClose: () => void;
 }) {
-  const { tier, share } = card;
+  const { tier, share, overall } = card;
   const [shown, setShown] = useState(false);
+  const [noPhoto, setNoPhoto] = useState(false);
+  const photo = noPhoto ? null : faceOf(player, 720);
   const rootRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -108,7 +111,7 @@ export function PackRip({ player, card, play, onClose }: {
       className={`${styles.stage} ${styles[tier.id]}`}
       role="dialog"
       aria-modal="true"
-      aria-label={shown ? `${tier.name}: ${player.name}` : 'A card pack opens'}
+      aria-label={shown ? `${tier.name}: ${player.name}, ${overall} overall` : 'A card pack opens'}
       tabIndex={-1}
       onPointerDown={skip}
       onKeyDown={(event) => { if (event.key === 'Escape') { if (shown) onClose(); else skip(); } }}
@@ -121,18 +124,18 @@ export function PackRip({ player, card, play, onClose }: {
           <div className={styles.foil} data-part="top" style={{ clipPath: TOP_PIECE }} />
         </div>
         <div ref={cardRef} className={styles.card} data-part="card">
-          <div className={styles.face}>
-            <p>{tier.name}</p>
-            <Logo team="NYJ" />
+          <div className={styles.face} data-photo={Boolean(photo)}>
+            <p className={styles.rating}><b>{overall}</b><span>{tier.name}</span></p>
+            {photo ? <img className={styles.photo} src={photo} alt="" referrerPolicy="no-referrer" onError={() => setNoPhoto(true)} /> : <Logo team="NYJ" />}
             <h2 style={{ '--letters': Math.max(6, last.length) } as CSSProperties}><span>{last === player.name ? '' : player.name.split(' ')[0]}</span>{last}</h2>
-            <p>{GROUPS[player.group] ?? 'Jet'}<br />{yearsText(player)}</p>
+            <p className={styles.facts}>{GROUPS[player.group] ?? 'Jet'}<br />{yearsText(player)}</p>
           </div>
           <div className={styles.reverse} aria-hidden="true"><Logo team="NYJ" /></div>
         </div>
       </div>
       <div className={styles.words} data-part="words" inert={!shown}>
-        <h3>{tier.id === 'goat' ? 'A GOAT pull' : `${tier.name} pull`}</h3>
-        <p>{shareText(share)} of fans would think of this answer. You get {tier.points} points.</p>
+        <h3>{overall} overall</h3>
+        <p>{shareText(share)} of fans would think of this answer. You get {overall} points.</p>
         <button ref={buttonRef} type="button" onClick={onClose}>Put it in my grid</button>
       </div>
       <div className={styles.flash} data-part="flash" aria-hidden="true" />

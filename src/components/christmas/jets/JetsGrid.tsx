@@ -1,18 +1,21 @@
 'use client';
 
 import { SpeakerHigh, SpeakerSlash, X } from '@phosphor-icons/react';
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { JETS_MESSAGE } from '@/data/christmas';
-import { PLAYERS, answersFor, checkAnswer, dayNumber, findPlayers, type Clue, type GridPlayer } from '@/lib/jets-grid';
-import { isPackCard, percentText, shareText, type Card } from '@/lib/jets-rarity';
+import { PLAYERS, answersFor, checkAnswer, dayNumber, findPlayers, type GridPlayer } from '@/lib/jets-grid';
+import { isPackCard, shareText, type Card } from '@/lib/jets-rarity';
 import { GUESSES, cardsOf, filledOf, gridOf, isOver, newRound, openDay, readSaved, record, streakOf, type Mode, type Saved } from '@/lib/jets-save';
 import { BackLink } from '../BackLink';
+import { faceOf } from '@/lib/jets-faces';
 import { throwConfetti } from '../unwrap-effects';
 import { useBrowserColor } from '../useBrowserColor';
+import { ClueLabel } from './ClueLabel';
 import { createCrowd, type CrowdSound } from './crowd';
 import { History } from './History';
 import { Logo } from './Logo';
 import { PackRip } from './PackRip';
+import { SMALL_FACE, SquareCard } from './SquareCard';
 import { createStadium } from './stadium';
 import styles from './JetsGrid.module.css';
 import tiers from './Tiers.module.css';
@@ -26,8 +29,6 @@ const TABS = [['daily', 'Today'], ['free', 'Unlimited'], ['history', 'History']]
 type Tab = (typeof TABS)[number][0];
 
 const randomSeed = () => Math.floor(Math.random() * 1e9);
-
-const ClueLabel = ({ clue }: { clue?: Clue }) => (clue ? <>{clue.kind === 'team' && <Logo key={clue.id} team={clue.id} />}{clue.label}</> : null);
 
 export function JetsGrid() {
   const [saved, setSaved] = useState<Saved | null>(null);
@@ -106,7 +107,7 @@ export function JetsGrid() {
   const seed = round?.seed;
   const grid = useMemo(() => (seed === undefined ? null : gridOf({ mode, seed })), [mode, seed]);
   const cards = useMemo(() => (round ? cardsOf(round) : []), [round]);
-  const score = cards.reduce((sum, card, cell) => sum + (secret.includes(cell) ? 0 : card?.tier.points ?? 0), 0);
+  const score = cards.reduce((sum, card, cell) => sum + (secret.includes(cell) ? 0 : card?.overall ?? 0), 0);
   const filled = round ? filledOf(round.cells) : 0;
   const over = Boolean(round && isOver(round));
   const history = saved?.history ?? [];
@@ -186,6 +187,9 @@ export function JetsGrid() {
     dialogRef.current?.close();
     if (verdict === 'right') {
       setSecret([...secret, open]);
+      // Load the photo now, so it is ready when the card turns.
+      const face = faceOf(player, SMALL_FACE);
+      if (face) Object.assign(new Image(), { referrerPolicy: 'no-referrer', src: face });
       setNote(isOver(next) ? 'Tap your cards to see your score.' : `${player.name} is right. Tap the card to see its rarity.`);
       stadiumRef.current?.cheer(0.6);
       sound('cheer');
@@ -208,7 +212,7 @@ export function JetsGrid() {
     const all = filled === 9 && !left.length;
     const turned = () => {
       setSecret(left);
-      setNote(`${player.name} is ${card.tier.id === 'amethyst' || card.tier.id === 'invincible' ? 'an' : 'a'} ${card.tier.name} card for ${card.tier.points} points. ${shareText(card.share)} of fans would think of that answer.`);
+      setNote(`${player.name} is ${String(card.overall).startsWith('8') ? 'an' : 'a'} ${card.overall} overall, ${card.tier.name}. ${shareText(card.share)} of fans would think of that answer.`);
     };
     if (isPackCard(card.tier)) {
       turned();
@@ -327,7 +331,7 @@ export function JetsGrid() {
                       {player && down ? (
                         <button type="button" className={styles.back} onClick={() => reveal(cell)} aria-label={`${player.name}. Tap to see the rarity.`}><Logo team="NYJ" /><span>Tap to reveal</span></button>
                       ) : player && card ? (
-                        <p style={{ '--letters': Math.max(...player.name.split(' ').map((word) => word.length)) } as CSSProperties}><strong>{player.name}</strong><span>{card.tier.name}</span><small>{percentText(card.share)}</small></p>
+                        <SquareCard key={player.id} player={player} card={card} />
                       ) : over && answers && clues ? (
                         <p className={styles.missed}>{answersFor(...clues).sort((a, b) => b.known - a.known).slice(0, 2).map(({ name }) => name).join(', ')}</p>
                       ) : (
@@ -341,7 +345,7 @@ export function JetsGrid() {
           </tbody>
         </table>
 
-        <p className={styles.note} role="status">{note ?? (over ? (secret.length ? 'Tap your cards to see your score.' : '') : 'Tap a square. A rare answer gives a better card and more points.')}</p>
+        <p className={styles.note} role="status">{note ?? (over ? (secret.length ? 'Tap your cards to see your score.' : '') : 'Tap a square. A rare answer gives a higher overall. The best score is 900.')}</p>
 
         {over && round && !secret.length && (
           <section ref={endRef} className={styles.end}>
@@ -360,7 +364,7 @@ export function JetsGrid() {
         <footer className={styles.foot}>
           {tab === 'free' && !over && <button type="button" onClick={() => playFree(true)}>Skip this grid</button>}
           {tab === 'daily' && <p>A new grid comes every day.</p>}
-          <p>Player data: <a href="https://github.com/nflverse/nflverse-data" target="_blank" rel="noreferrer">nflverse</a>, CC BY 4.0. The logos belong to the teams. A fan made this game. The Jets and the NFL did not.</p>
+          <p>Player data: <a href="https://github.com/nflverse/nflverse-data" target="_blank" rel="noreferrer">nflverse</a>, CC BY 4.0. The logos and photos belong to the teams, the NFL and ESPN. A fan made this game. The Jets and the NFL did not.</p>
         </footer>
       </div>
 

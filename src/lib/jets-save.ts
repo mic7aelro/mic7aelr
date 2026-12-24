@@ -46,7 +46,7 @@ export function cardsOf(round: Pick<Round, 'mode' | 'seed' | 'cells'>) {
   return round.cells.map((id, i) => (id === null ? null : cardOf(PLAYERS[id], rows[Math.floor(i / 3)], columns[i % 3])));
 }
 
-export const scoreOf = (round: Pick<Round, 'mode' | 'seed' | 'cells'>) => cardsOf(round).reduce((sum, card) => sum + (card?.tier.points ?? 0), 0);
+export const scoreOf = (round: Pick<Round, 'mode' | 'seed' | 'cells'>) => cardsOf(round).reduce((sum, card) => sum + (card?.overall ?? 0), 0);
 
 /** Put a grid in the history. A grid without a guess does not count. */
 export function record(saved: Saved, round: Round, day: number): Saved {

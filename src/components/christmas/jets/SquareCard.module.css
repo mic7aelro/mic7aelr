@@ -1,0 +1,76 @@
+/* The parent sets the colors of the rarity. */
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  border-radius: inherit;
+  line-height: 1.1;
+  text-align: center;
+  /* The photo uses the height of the square, so a wide square does not cut off the head. */
+  container-type: size;
+}
+
+.card b {
+  padding-top: 0.15rem;
+  font-size: clamp(1.7rem, 46cqw, 3.4rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.card[data-face='true'] b {
+  position: absolute;
+  z-index: 1;
+  top: 0.12rem;
+  left: 0.28rem;
+  padding: 0;
+  font-size: clamp(1.15rem, 27cqw, 2.1rem);
+}
+
+/* The photo stands behind the name. */
+.card img {
+  position: absolute;
+  bottom: 1.9rem;
+  left: 50%;
+  width: auto;
+  max-width: none;
+  height: calc(100cqh - 1.85rem);
+  aspect-ratio: 1.38;
+  translate: -39% 0;
+  object-fit: contain;
+  object-position: bottom;
+}
+
+.card p {
+  position: relative;
+  padding: 0.2rem 0.1rem 0.3rem;
+}
+
+.card[data-face='true'] p {
+  background: var(--strip);
+}
+
+.card small,
+.card strong,
+.card span {
+  display: block;
+  white-space: nowrap;
+}
+
+.card small {
+  font-size: clamp(0.6rem, 12cqw, 0.85rem);
+}
+
+/* A long name gets smaller, so it stays on one line. */
+.card strong {
+  font-size: min(calc(150cqw / var(--letters)), 1.15rem);
+  font-weight: 800;
+}
+
+.card span {
+  margin-top: 0.08rem;
+  font-size: clamp(0.6rem, 12cqw, 0.85rem);
+  font-weight: 500;
+}
