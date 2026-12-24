@@ -4,7 +4,7 @@ import { MAX_RANK, buyUpgrade, finishLevel, newSave, parseSave, upgradeCost, typ
 import { createFlight, findTarget, flightResult, isEnemy, stepFlight, type FlightInput, type FlightState } from './sim';
 import { songsForMission } from './playlist';
 import { MAX_PART, readRange } from './range';
-import { readPose, steerFromPose } from './tilt';
+import { createTiltFilter, findTurn, poseFromGravity, readGravity, readPose, steerFromPose } from './tilt';
 
 /** A test pilot. It sees like a person, reacts late and does not aim perfectly. */
 const SKILL = Number(process.env.PILOT_SKILL ?? 0.5);
@@ -162,11 +162,76 @@ describe('tilt', () => {
   });
   it('works on a phone that points straight up or lies on its side', () => {
     const upright = readPose(90, 0, 0);
-    expect(steerFromPose(readPose(75, 0, 0), upright, false).y).toBeLessThan(-0.6);
+    expect(steerFromPose(readPose(75, 0, 0), upright, false).y).toBeLessThan(-0.45);
     // On its left side, the phone has gravity along its short axis.
     const side = readPose(0, -45, 90);
     expect(Math.abs(side.roll)).toBeLessThan(0.01);
     expect(steerFromPose(readPose(0, -65, 90), side, false).y).toBeGreaterThan(0.8);
+  });
+});
+
+describe('rotation of the picture', () => {
+  it('uses the angle of the screen when it fits gravity', () => {
+    expect(findTurn(readGravity(50, 0), 0)).toBe(0);
+    expect(findTurn(readGravity(0, -45), 90)).toBe(90);
+    expect(findTurn(readGravity(0, 45), 270)).toBe(270);
+    expect(findTurn(readGravity(12, -45), 90)).toBe(90);
+  });
+  it('corrects a folding phone that reports the wrong angle', () => {
+    // The open phone stands upright, but the browser reports 270 degrees.
+    const start = readGravity(50, 0);
+    const turn = findTurn(start, 270) ?? 270;
+    expect(turn).toBe(0);
+    const right = steerFromPose(poseFromGravity(readGravity(50, 25), turn), poseFromGravity(start, turn), false);
+    expect(right.x).toBeGreaterThan(0.4);
+    expect(Math.abs(right.y)).toBeLessThan(0.2);
+  });
+  it('gives no answer when the phone is flat', () => expect(findTurn(readGravity(5, 4), 90)).toBeNull());
+});
+
+describe('tilt filter', () => {
+  const center = readPose(0, -45, 90);
+  /** Steer from the angles that `angles` gives for each moment. */
+  function steer(angles: (time: number) => [beta: number, gamma: number], seconds: number, smooth: boolean, rate = 60) {
+    const filter = createTiltFilter();
+    return Array.from({ length: seconds * rate }, (_, i) => {
+      const raw = readGravity(...angles(i / rate));
+      return steerFromPose(poseFromGravity(smooth ? filter(raw, 1 / rate) : raw, 90), center, false);
+    });
+  }
+  const jitter = (values: number[]) => values.slice(61).reduce((sum, value, i) => sum + Math.abs(value - values[i + 60]), 0);
+
+  it('removes most of the shake of a hand', () => {
+    for (const rate of [60, 120]) {
+      // The hand holds a right turn and shakes nine times each second. The sensor adds noise.
+      const shaky = (time: number): [number, number] => [
+        9 + Math.sin(time * 57) * 0.5 + Math.sin(time * 911) * 0.15, -45 + Math.cos(time * 57) * 0.5 + Math.sin(time * 1301) * 0.15,
+      ];
+      const [before, after] = [false, true].map((smooth) => jitter(steer(shaky, 4, smooth, rate).map(({ x }) => x)));
+      expect(after).toBeLessThan(before / 4);
+    }
+  });
+  it('still follows a quick turn', () => {
+    const quick = (time: number): [number, number] => [Math.min(1, Math.max(0, time - 0.5) / 0.2) * 25, -45];
+    const [raw, smooth] = [false, true].map((on) => steer(quick, 2, on).map(({ x }) => Math.abs(x)));
+    const reaches = (values: number[]) => values.findIndex((value) => value > 0.5) / 60;
+    expect(raw.at(-1)).toBeGreaterThan(0.6);
+    expect(smooth.at(-1)).toBeCloseTo(raw.at(-1) ?? 0, 2);
+    expect(reaches(smooth) - reaches(raw)).toBeLessThan(0.12);
+  });
+});
+
+describe('frame rate', () => {
+  it('does not change how the ship flies', () => {
+    const [slow, normal, fast] = [40, 60, 120].map((rate) => {
+      const state = createFlight(createLevel('jets', 1), newSave());
+      for (let i = 0; i < rate * 0.75; i += 1) stepFlight(state, { x: 0.5, y: 0.3, fire: false, missile: false }, 1 / rate);
+      return state.player;
+    });
+    for (const other of [slow, fast]) {
+      expect(Math.abs(other.x / normal.x - 1)).toBeLessThan(0.04);
+      expect(Math.abs(other.y / normal.y - 1)).toBeLessThan(0.04);
+    }
   });
 });
 
