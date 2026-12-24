@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { SectorId } from '@/lib/flight/levels';
 import { seededRandom } from '@/lib/paper-tear';
+import { glowTexture } from './models';
 import { createProps } from './props';
 
 interface WorldStyle {
@@ -17,7 +18,7 @@ interface WorldStyle {
   /** 0 is a clear sky and 1 is a closed sky. */
   clouds: number;
   /** The sun, the moon or a planet. */
-  discs: { x: number; y: number; size: number; color: string; planet?: boolean }[];
+  discs: { x: number; y: number; size: number; color: string; planet?: boolean; living?: boolean }[];
 }
 
 export const WORLDS: Record<SectorId, WorldStyle> = {
@@ -60,7 +61,7 @@ export const WORLDS: Record<SectorId, WorldStyle> = {
   },
   deathstar: {
     top: '#020308', horizon: '#1b222c', light: '#dbe6ff', lightPower: 2.6, fog: [80, 230], rock: '#66717c', stars: 1100, clouds: 0,
-    ground: { low: '#2d343d', high: '#7b8690', roll: 1.5, walls: 10, kind: 'blocks' }, discs: [{ x: -70, y: 62, size: 24, color: '#5f9a6b', planet: true }],
+    ground: { low: '#2d343d', high: '#7b8690', roll: 1.5, walls: 10, kind: 'blocks' }, discs: [{ x: -92, y: 74, size: 46, color: '#5f9a6b', planet: true, living: true }],
   },
 };
 
@@ -187,6 +188,116 @@ const skyFragment = /* glsl */ `
     #include <colorspace_fragment>
   }`;
 
+const planetVertex = /* glsl */ `
+  varying vec3 vSurface; varying vec3 vNormalWorld; varying vec3 vToEye;
+  void main() {
+    vSurface = normalize(position);
+    vec4 world = modelMatrix * vec4(position, 1.0);
+    vNormalWorld = normalize(mat3(modelMatrix) * normal);
+    vToEye = normalize(cameraPosition - world.xyz);
+    gl_Position = projectionMatrix * viewMatrix * world;
+  }`;
+
+const planetNoise = /* glsl */ `
+  float hash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+  float noise(vec3 p) {
+    vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+      mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+  }
+  float layers(vec3 p) {
+    float sum = 0.0, size = 0.5;
+    for (int i = 0; i < 5; i++) { sum += noise(p) * size; p = p * 2.03 + 11.7; size *= 0.5; }
+    return sum;
+  }`;
+
+/** A planet with sea, forest, mountains, ice and clouds. The far side is in the night. */
+const planetFragment = /* glsl */ `
+  uniform float uTime; uniform vec3 uSun; varying vec3 vSurface; varying vec3 vNormalWorld; varying vec3 vToEye;
+  ${planetNoise}
+  void main() {
+    vec3 normal = normalize(vNormalWorld);
+    vec3 toEye = normalize(vToEye);
+    vec3 p = vSurface * 2.1 + 4.0;
+    vec3 bend = vec3(noise(p * 1.6 + 1.7), noise(p * 1.6 + 8.3), noise(p * 1.6 + 5.1)) - 0.5;
+    float height = layers(p + bend * 0.7) + 0.045;
+    float land = smoothstep(0.495, 0.512, height);
+    float ridge = layers(vSurface * 9.0 + bend * 2.0);
+
+    vec3 sea = mix(vec3(0.004, 0.03, 0.05), vec3(0.02, 0.13, 0.13), smoothstep(0.42, 0.5, height));
+    vec3 ground = mix(vec3(0.012, 0.055, 0.022), vec3(0.055, 0.125, 0.04), smoothstep(0.35, 0.65, ridge));
+    ground = mix(ground, vec3(0.12, 0.13, 0.085), smoothstep(0.62, 0.74, height + (ridge - 0.5) * 0.12));
+    ground *= 0.65 + ridge * 0.7;
+    vec3 color = mix(sea, ground, land);
+    float ice = smoothstep(0.86, 0.95, abs(vSurface.y) + (ridge - 0.5) * 0.22);
+    color = mix(color, vec3(0.72, 0.8, 0.86), ice);
+
+    // The clouds turn slowly. They also make soft shadows on the ground.
+    float turn = uTime * 0.006;
+    mat2 spin = mat2(cos(turn), -sin(turn), sin(turn), cos(turn));
+    vec3 sky = vSurface; sky.xz = spin * sky.xz;
+    vec3 swirl = vec3(noise(sky * 3.0 + 2.0), noise(sky * 3.0 + 7.0), noise(sky * 3.0 + 13.0)) - 0.5;
+    vec3 place = sky * vec3(3.2, 5.2, 3.2) + swirl * 1.9;
+    float cloud = smoothstep(0.5, 0.72, layers(place));
+    float shadow = smoothstep(0.5, 0.72, layers(place + uSun * 0.09));
+    color *= 1.0 - shadow * 0.5 * (1.0 - cloud);
+
+    float sunlight = dot(normal, uSun);
+    float day = smoothstep(-0.1, 0.5, sunlight);
+    vec3 halfway = normalize(uSun + toEye);
+    float glint = pow(max(dot(normal, halfway), 0.0), 42.0) * (1.0 - land) * (1.0 - ice) * (1.0 - cloud);
+    color = mix(color, vec3(0.82, 0.86, 0.9), cloud * 0.92);
+    vec3 lit = color * day * vec3(1.9, 1.82, 1.7) + vec3(1.0, 0.86, 0.66) * glint * 0.75 * day;
+    // The light is orange where the day ends.
+    lit *= mix(vec3(1.5, 0.72, 0.42), vec3(1.0), smoothstep(-0.02, 0.4, sunlight));
+    lit += color * vec3(0.012, 0.018, 0.035);
+
+    // The air is blue at the edge of the planet.
+    float rim = pow(1.0 - max(dot(normal, toEye), 0.0), 2.6);
+    lit = mix(lit, vec3(0.3, 0.62, 0.8) * day, rim * 0.75);
+    gl_FragColor = vec4(lit, 1.0);
+    #include <colorspace_fragment>
+  }`;
+
+/** The glow of the air around the planet. */
+const airFragment = /* glsl */ `
+  uniform vec3 uSun; varying vec3 vSurface; varying vec3 vNormalWorld; varying vec3 vToEye;
+  void main() {
+    // This is the back of a larger ball, so the normal points away from the camera.
+    float facing = max(-dot(normalize(vNormalWorld), normalize(vToEye)), 0.0);
+    float glow = pow(clamp(facing / AIR_EDGE, 0.0, 1.0), 3.5) * 0.6;
+    float day = smoothstep(-0.25, 0.55, dot(normalize(vNormalWorld), uSun));
+    gl_FragColor = vec4(vec3(0.28, 0.66, 0.85) * glow * day, 1.0);
+    #include <colorspace_fragment>
+  }`;
+
+const AIR = 1.09;
+
+function createLivingPlanet(size: number, at: THREE.Vector3) {
+  // The light comes from the upper right, so one side of the planet is dark.
+  const sun = new THREE.Vector3(0.86, 0.36, 0.2).normalize();
+  const uniforms = { uTime: { value: 0 }, uSun: { value: sun } };
+  const planet = new THREE.Group();
+  const ball = new THREE.Mesh(
+    new THREE.SphereGeometry(size, 128, 96),
+    new THREE.ShaderMaterial({ vertexShader: planetVertex, fragmentShader: planetFragment, uniforms }),
+  );
+  ball.rotation.set(0.35, 0.6, 0.28);
+  const air = new THREE.Mesh(
+    new THREE.SphereGeometry(size * AIR, 96, 64),
+    new THREE.ShaderMaterial({
+      vertexShader: planetVertex, fragmentShader: airFragment, uniforms, side: THREE.BackSide,
+      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+      // The glow reaches full strength where the planet starts.
+      defines: { AIR_EDGE: Math.sqrt(1 - 1 / AIR ** 2).toFixed(4) },
+    }),
+  );
+  planet.add(ball, air);
+  planet.position.copy(at);
+  return { planet, uniforms };
+}
+
 /** Bands and storms for a planet. */
 function planetTexture() {
   const canvas = document.createElement('canvas');
@@ -251,10 +362,16 @@ export function createWorld(sector: SectorId) {
       points.set([Math.sin(angle) * 380, height * 230, -Math.cos(angle) * 380], i * 3);
     }
     const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(points, 3));
-    group.add(new THREE.Points(geometry, new THREE.PointsMaterial({ color: '#ffffff', size: 2, sizeAttenuation: false, transparent: true, opacity: 0.85, depthWrite: false, fog: false })));
+    group.add(new THREE.Points(geometry, new THREE.PointsMaterial({ map: glowTexture(), color: '#ffffff', size: 5, sizeAttenuation: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })));
   }
 
-  for (const { x, y, size, color, planet } of style.discs) {
+  let living: ReturnType<typeof createLivingPlanet> | null = null;
+  for (const { x, y, size, color, planet, living: hasLife } of style.discs) {
+    if (hasLife) {
+      living = createLivingPlanet(size, new THREE.Vector3(x, y, -340));
+      group.add(living.planet);
+      continue;
+    }
     const disc = new THREE.Mesh(
       new THREE.SphereGeometry(size, 96, 64),
       planet ? new THREE.MeshStandardMaterial({ color, map: planetTexture(), roughness: 1, fog: false, envMapIntensity: 0 }) : new THREE.MeshBasicMaterial({ color, fog: false, toneMapped: false }),
@@ -298,6 +415,7 @@ export function createWorld(sector: SectorId) {
     /** Move the ground. It moves by whole cells inside the shader, so the hills do not shake. */
     move(distance: number, time: number) {
       props.move(distance);
+      if (living) living.uniforms.uTime.value = time;
       if (!ground) return;
       const whole = Math.floor(distance / CELL) * CELL;
       ground.position.z = -120 + (distance - whole);
