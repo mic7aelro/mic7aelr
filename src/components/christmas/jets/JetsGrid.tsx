@@ -4,7 +4,7 @@ import { SpeakerHigh, SpeakerSlash, X } from '@phosphor-icons/react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { JETS_MESSAGE } from '@/data/christmas';
 import { cheerSound, groanSound } from '@/lib/crowd-synth';
-import { PLAYERS, answersFor, checkAnswer, dailyGrid, dayNumber, findPlayers, makeGrid, pointsFor, type Grid } from '@/lib/jets-grid';
+import { PLAYERS, answersFor, checkAnswer, dailyGrid, dayNumber, findPlayers, makeGrid, pointsFor, type Clue, type Grid } from '@/lib/jets-grid';
 import { throwConfetti } from '../unwrap-effects';
 import { useBrowserColor } from '../useBrowserColor';
 import { createStadium } from './stadium';
@@ -44,6 +44,30 @@ function readSaved(): Saved {
     return base;
   }
 }
+
+/**
+ * The logo of a team. The image comes from the public image server of ESPN, so this repository holds no logos.
+ * If the image does not load, only the name shows.
+ */
+function Logo({ team }: { team: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  const file = team === 'WAS' ? 'wsh' : team.toLowerCase();
+  return (
+    <img
+      className={styles.logo}
+      src={`https://a.espncdn.com/combiner/i?img=/i/teamlogos/nfl/500-dark/${file}.png&w=144&h=144`}
+      alt=""
+      width={72}
+      height={72}
+      decoding="async"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+const ClueLabel = ({ clue }: { clue?: Clue }) => (clue ? <>{clue.kind === 'team' && <Logo key={clue.id} team={clue.id} />}{clue.label}</> : null);
 
 /** The crowd. The browser permits sound only after a tap. */
 function createCrowd() {
@@ -224,7 +248,7 @@ export function JetsGrid() {
       <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
       <div className={styles.game}>
         <header className={styles.top}>
-          <h1>Robby&rsquo;s Jets grid</h1>
+          <h1><Logo team="NYJ" />Robby&rsquo;s Jets grid</h1>
           <button
             type="button"
             className={styles.icon}
@@ -245,13 +269,13 @@ export function JetsGrid() {
           <thead>
             <tr>
               <th aria-label="Clues" />
-              {[0, 1, 2].map((i) => <th key={i} scope="col">{grid?.columns[i].label}</th>)}
+              {[0, 1, 2].map((i) => <th key={i} scope="col"><ClueLabel clue={grid?.columns[i]} /></th>)}
             </tr>
           </thead>
           <tbody>
             {[0, 1, 2].map((row) => (
               <tr key={row}>
-                <th scope="row">{grid?.rows[row].label}</th>
+                <th scope="row"><ClueLabel clue={grid?.rows[row]} /></th>
                 {[0, 1, 2].map((column) => {
                   const cell = row * 3 + column;
                   const id = round?.cells[cell] ?? null;
@@ -290,7 +314,7 @@ export function JetsGrid() {
         )}
         <footer className={styles.foot}>
           {round?.day === 'free' ? <button type="button" onClick={() => play(newRound(today, 0))}>Go to today&rsquo;s grid</button> : <p>A new grid comes every day.</p>}
-          <p>Player data: <a href="https://github.com/nflverse/nflverse-data" target="_blank" rel="noreferrer">nflverse</a>, CC BY 4.0. A fan made this game. The Jets and the NFL did not.</p>
+          <p>Player data: <a href="https://github.com/nflverse/nflverse-data" target="_blank" rel="noreferrer">nflverse</a>, CC BY 4.0. The logos belong to the teams. A fan made this game. The Jets and the NFL did not.</p>
         </footer>
       </div>
 
