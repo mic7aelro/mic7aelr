@@ -1,0 +1,65 @@
+/** Keeps the photo, the clothes and the looks of Marla in this browser. The server does not keep them. */
+
+export interface Picture {
+  id: string;
+  kind: 'me' | 'item' | 'look';
+  at: number;
+  image: Blob;
+  /** For a look: the photo without the new clothes */
+  before?: Blob;
+}
+
+const open = () => new Promise<IDBDatabase>((resolve, reject) => {
+  const request = indexedDB.open('fitting-room', 1);
+  request.onupgradeneeded = () => request.result.createObjectStore('pictures', { keyPath: 'id' });
+  request.onsuccess = () => resolve(request.result);
+  request.onerror = () => reject(request.error ?? new Error('The browser did not open the storage.'));
+});
+
+async function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T>) {
+  const database = await open();
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const transaction = database.transaction('pictures', mode);
+      const request = work(transaction.objectStore('pictures'));
+      transaction.oncomplete = () => resolve(request.result);
+      transaction.onerror = () => reject(transaction.error ?? new Error('The browser did not keep the picture.'));
+      transaction.onabort = transaction.onerror;
+    });
+  } finally {
+    database.close();
+  }
+}
+
+export const readPictures = async () => (await run<Picture[]>('readonly', (store) => store.getAll())).sort((a, b) => b.at - a.at);
+export const keepPicture = (picture: Picture) => run('readwrite', (store) => store.put(picture));
+export const removePicture = (id: string) => run('readwrite', (store) => store.delete(id));
+
+/** Make a picture smaller. The result is always a JPEG file. */
+export async function shrink(file: Blob, longest: number, quality = 0.86): Promise<Blob> {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const scale = Math.min(1, longest / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('No canvas');
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return await new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('No picture'))), 'image/jpeg', quality));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export const toDataUrl = (blob: Blob) => new Promise<string>((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result));
+  reader.onerror = () => reject(reader.error ?? new Error('The browser did not read the picture.'));
+  reader.readAsDataURL(blob);
+});

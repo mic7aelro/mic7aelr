@@ -120,6 +120,14 @@ The `/christmas/phone` route is a pretend phone. A child calls a friend from the
 - Each call plays the video in the official player of YouTube, from second 7. The call ends when the video ends. This repository holds no video, sound or picture of the characters.
 - `src/lib/ringtone-synth.ts` makes the ringtone.
 
+### Fitting room
+
+The `/christmas/fitting-room` route is a fitting room for Marla. She adds a photo and screenshots of clothes, and an AI model makes a picture of her in the clothes.
+
+- The photos, the clothes and the looks stay in the browser. The server sends them to the AI Gateway of Vercel for one look and does not keep them. Each request asks for a company that does not train on the pictures.
+- `src/lib/closet.ts` holds the instructions for the model. `src/app/api/christmas/closet/route.ts` holds the models and the daily limit.
+- The project needs no AI key, because Vercel gives each request a token. The free credit of the AI Gateway starts after you add a credit card in the Vercel dashboard. When the free credit ends, the fitting room shows a message.
+
 ### Garden
 
 The `/christmas/garden` route holds voice notes for Mom. A plant grows while its note plays, and it stays grown after that. The sky follows the time of day.
