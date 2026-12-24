@@ -3,14 +3,17 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { SectorId } from '@/lib/flight/levels';
 import { campaignOf, type ShipId } from '@/lib/flight/save';
 import { findTarget, isEnemy, type Entity, type FlightState } from '@/lib/flight/sim';
-import { SHOT_COLORS, TRAILS, createEnemy, createShip, glowTexture, type EnemyKind } from './models';
+import { SHOT_COLORS, TRAILS, createEnemy, createMissile, createRepair, createShip, glowTexture, type EnemyKind } from './models';
 import { createCarrier } from './props';
+import { surface, wrapSides } from './surfaces';
 import { createWorld } from './worlds';
 
 const PARTICLES = 420;
 const STREAKS = 420;
 const TRAIL_LENGTH = 34;
 const DECK_Y = -0.95;
+/** The dark blue of hyperspace */
+const LEAVE_FOG = new THREE.Color(0.0012, 0.0052, 0.0273);
 /** Seconds of the scene after a win. */
 export const OUTRO_SECONDS = 3.4;
 
@@ -120,17 +123,20 @@ export function createFlightView(canvas: HTMLCanvasElement) {
   const streaks = new THREE.LineSegments(streakShape, streakMaterial);
   streaks.frustumCulled = false;
   streaks.visible = false;
+  // The end of the tunnel has a wide blue light without an edge. A small round light looks like a planet.
   const tunnel = new THREE.Mesh(
-    new THREE.SphereGeometry(400, 24, 16),
-    new THREE.MeshBasicMaterial({ color: '#04102e', side: THREE.BackSide, fog: false, toneMapped: false }),
+    new THREE.SphereGeometry(400, 32, 24),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false,
+      vertexShader: 'varying vec3 vWay; void main() { vWay = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec3 vWay; void main() {
+        float ahead = max(-normalize(vWay).z, 0.0);
+        gl_FragColor = vec4(vec3(0.0012, 0.0052, 0.0273) + vec3(0.03, 0.13, 0.42) * pow(ahead, 9.0) * 0.55, 1.0);
+        #include <colorspace_fragment>
+      }`,
+    }),
   );
   tunnel.visible = false;
-  const tunnelGlow = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: glowTexture(), color: '#6fa8ff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false,
-  }));
-  tunnelGlow.scale.setScalar(330);
-  tunnelGlow.position.z = -330;
-  tunnel.add(tunnelGlow);
   const flash = new THREE.Mesh(
     new THREE.PlaneGeometry(4, 4),
     new THREE.MeshBasicMaterial({ color: '#e8f2ff', transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false, toneMapped: false }),
@@ -236,7 +242,10 @@ export function createFlightView(canvas: HTMLCanvasElement) {
   }
 
   // Shared shapes. The view uses them again for every object of the same kind.
-  const shotShape = new THREE.BoxGeometry(0.11, 0.11, 3.4);
+  // A shot of the pilot has a bright core and a colored glow.
+  const shotShape = new THREE.CapsuleGeometry(0.035, 3.2, 6, 14).rotateX(Math.PI / 2);
+  const shotGlowShape = new THREE.CapsuleGeometry(0.1, 3.5, 8, 18).rotateX(Math.PI / 2);
+  const shotCore = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false, toneMapped: false });
   // An enemy laser has a white core and a bright glow. It points along its path.
   const boltShape = new THREE.CapsuleGeometry(0.055, 13, 6, 12).rotateX(Math.PI / 2);
   const boltGlowShape = new THREE.CapsuleGeometry(0.15, 13.4, 8, 16).rotateX(Math.PI / 2);
@@ -246,17 +255,15 @@ export function createFlightView(canvas: HTMLCanvasElement) {
   });
   const boltColor = new THREE.MeshBasicMaterial({ color: '#ff5a1f', transparent: true, opacity: 0.5, depthWrite: false, fog: false, toneMapped: false });
   const shotMaterials = Object.fromEntries(
-    Object.entries(SHOT_COLORS).map(([id, color]) => [id, new THREE.MeshBasicMaterial({ color })]),
+    Object.entries(SHOT_COLORS).map(([id, color]) => [id, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.62, depthWrite: false, fog: false, toneMapped: false })]),
   ) as Record<ShipId, THREE.MeshBasicMaterial>;
-  const missileShape = new THREE.ConeGeometry(0.18, 1.5, 8).rotateX(-Math.PI / 2);
-  const missileMaterial = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+  const missileModel = createMissile();
   const ringShape = new THREE.TorusGeometry(1, 0.05, 14, 80);
   const ringMaterial = new THREE.MeshBasicMaterial({ color: '#ffd27a' });
   const nextRingMaterial = new THREE.MeshBasicMaterial({ color: '#ffffff' });
-  const repairShape = new THREE.OctahedronGeometry(0.85);
-  const repairMaterial = new THREE.MeshBasicMaterial({ color: '#7dffb0', wireframe: true });
+  const repairModel = createRepair();
   const rockShapes = [1, 2, 3].map((seed) => {
-    const shape = mergeVertices(new THREE.IcosahedronGeometry(1, 5).deleteAttribute('normal').deleteAttribute('uv'));
+    const shape = mergeVertices(new THREE.IcosahedronGeometry(1, 14).deleteAttribute('normal').deleteAttribute('uv'));
     const place = shape.getAttribute('position');
     const point = new THREE.Vector3();
     for (let i = 0; i < place.count; i += 1) {
@@ -268,9 +275,10 @@ export function createFlightView(canvas: HTMLCanvasElement) {
       place.setXYZ(i, point.x, point.y, point.z);
     }
     shape.computeVertexNormals();
-    return shape;
+    return wrapSides(shape);
   });
-  const rockMaterial = new THREE.MeshStandardMaterial({ color: world.rock, roughness: 1, envMapIntensity: 0.25 });
+  const rockMaterial = surface('rock', '#ffffff', 1.5, { envMapIntensity: 0.25, bumpScale: 5 });
+  rockMaterial.color.set(world.rock).multiplyScalar(1.3);
   let rival: ShipId | null = null;
   let enemyModels = new Map<EnemyKind, THREE.Group>();
   /** Jets meet machines without a crew. The A-wing meets TIE fighters, and the TIE fighter meets A-wings. */
@@ -337,16 +345,20 @@ export function createFlightView(canvas: HTMLCanvasElement) {
   function modelFor(entity: Entity): THREE.Object3D {
     const { kind } = entity;
     if (kind === 'drone' || kind === 'hunter' || kind === 'heavy' || kind === 'boss') return enemyModel(kind);
-    if (kind === 'shot') return new THREE.Mesh(shotShape, shotMaterials[shipId ?? 'f16']);
+    if (kind === 'shot') {
+      const shot = new THREE.Group();
+      shot.add(new THREE.Mesh(shotShape, shotCore), new THREE.Mesh(shotGlowShape, shotMaterials[shipId ?? 'f16']));
+      return shot;
+    }
     if (kind === 'bolt') {
       const bolt = new THREE.Group();
       // The solid color keeps the laser clear in a bright sky. The glow shows in the dark.
       bolt.add(new THREE.Mesh(boltShape, boltMaterial), new THREE.Mesh(boltGlowShape, boltColor), new THREE.Mesh(boltGlowShape, boltGlow));
       return bolt;
     }
-    if (kind === 'missile') return new THREE.Mesh(missileShape, missileMaterial);
+    if (kind === 'missile') return missileModel.clone();
     const mesh = kind === 'ring' ? new THREE.Mesh(ringShape, ringMaterial)
-      : kind === 'repair' ? new THREE.Mesh(repairShape, repairMaterial)
+      : kind === 'repair' ? repairModel.clone()
         : new THREE.Mesh(rockShapes[entity.id % rockShapes.length], rockMaterial);
     if (kind !== 'repair') mesh.scale.setScalar(entity.radius);
     return mesh;
@@ -366,7 +378,7 @@ export function createFlightView(canvas: HTMLCanvasElement) {
       world = createWorld(next);
       sector = next;
       scene.add(world.group);
-      rockMaterial.color.set(world.rock);
+      rockMaterial.color.set(world.rock).multiplyScalar(1.3);
     }
     scene.fog = new THREE.Fog(world.fog, ...world.fogRange);
     reflectWorld();
@@ -406,6 +418,10 @@ export function createFlightView(canvas: HTMLCanvasElement) {
     streaks.visible = false;
     tunnel.visible = false;
     world.group.visible = true;
+    world.leave(0);
+    const fog = scene.fog as THREE.Fog | null;
+    fog?.color.copy(world.fog);
+    if (fog) [fog.near, fog.far] = world.fogRange;
     (flash.material as THREE.MeshBasicMaterial).opacity = 0;
   }
 
@@ -490,7 +506,8 @@ export function createFlightView(canvas: HTMLCanvasElement) {
       const climb = won && !jump ? ramp(outro, 0.2, OUTRO_SECONDS) ** 2 : 0;
 
       // The carrier moves slowly. The jet leaves it at full speed.
-      const travel = level.speed * dt * (waiting && carrier.visible ? 0.12 : 1);
+      const leaving = jump ? ramp(outro, 0.25, 1.5) : 0;
+      const travel = level.speed * dt * (waiting && carrier.visible ? 0.12 : 1 + leaving * 5);
       distance += travel;
       world.move(distance, state.time + distance * 0.01);
       if (carrier.visible) {
@@ -533,7 +550,6 @@ export function createFlightView(canvas: HTMLCanvasElement) {
         model.position.set(entity.x, entity.y, entity.z);
         if (entity.kind === 'rock') model.rotation.set(entity.age * 0.7 + entity.id, entity.age * 0.5, 0);
         else if (entity.kind === 'repair') model.rotation.set(0, entity.age * 2.4, 0);
-        else if (entity.kind === 'drone') model.rotation.z = rival ? -entity.vx * 0.09 : entity.age * 2.2;
         else if (isEnemy(entity.kind)) model.rotation.set(-entity.vy * 0.03, 0, -entity.vx * (entity.kind === 'boss' ? 0.02 : 0.09));
         else if (entity.kind === 'bolt') model.lookAt(entity.x + entity.vx, entity.y + entity.vy, entity.z + entity.vz);
         else if (entity.kind === 'shot') model.rotation.set(-entity.vy / entity.vz, entity.vx / entity.vz, 0);
@@ -572,6 +588,11 @@ export function createFlightView(canvas: HTMLCanvasElement) {
         moveStreaks(outro, pull, calm ? 0 : outro * 40 + (inside ? (outro - 1.5) * 620 : 0));
         tunnel.visible = inside;
         world.group.visible = !inside;
+        if (!inside) world.leave(leaving);
+        const fog = scene.fog as THREE.Fog;
+        fog.color.copy(world.fog).lerp(LEAVE_FOG, Math.min(1, leaving * 1.5));
+        fog.near = THREE.MathUtils.lerp(world.fogRange[0], 14, leaving);
+        fog.far = THREE.MathUtils.lerp(world.fogRange[1], 60, leaving);
         const light = calm ? 0 : outro < 1.5 ? ramp(outro, 1.2, 1.5) * 0.95 : 0.95 * (1 - ramp(outro, 1.5, 2.1)) + ramp(outro, 2.2, 2.3) * 0.7 * (1 - ramp(outro, 2.3, 2.9));
         (flash.material as THREE.MeshBasicMaterial).opacity = light;
       }
@@ -583,9 +604,11 @@ export function createFlightView(canvas: HTMLCanvasElement) {
       disposeTree(scene);
       for (const model of enemyModels.values()) disposeTree(model);
       for (const item of [
-        shotShape, boltShape, boltGlowShape, boltGlow, boltColor, missileShape, ringShape, repairShape, ...rockShapes, boltMaterial, missileMaterial, ringMaterial,
-        nextRingMaterial, repairMaterial, rockMaterial, ...Object.values(shotMaterials),
-      ]) item.dispose();
+        shotShape, shotGlowShape, shotCore, boltShape, boltGlowShape, boltGlow, boltColor, ringShape, ...rockShapes, boltMaterial, ringMaterial,
+        nextRingMaterial, rockMaterial.map, rockMaterial.bumpMap, rockMaterial, ...Object.values(shotMaterials),
+      ]) item?.dispose();
+      disposeTree(repairModel);
+      disposeTree(missileModel);
       reflections?.dispose();
       environment.dispose();
       renderer.dispose();

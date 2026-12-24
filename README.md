@@ -107,10 +107,11 @@ The `/christmas/flight-deck` route is a flight game. The pilot tilts the phone t
 - `src/lib/flight/levels.ts` builds the missions. Each of the two campaigns has 45 missions.
 - `src/lib/flight/sim.ts` holds the rules. It draws nothing, so `flight.test.ts` can fly every mission with a test pilot.
 - `src/lib/flight/tilt.ts` turns the angles of the phone into steering and removes the shake of the hand.
-- `src/components/christmas/flight` draws the ships and the worlds, and makes the sound effects.
+- `src/lib/flight/synth.ts` makes the sounds of the guns and the explosions. The game loads no sound files.
+- `src/components/christmas/flight` draws the ships and the worlds, and plays the sounds. `surfaces.ts` draws the textures, `props.ts` builds the scenery and `sky-bodies.ts` draws the suns and the planets.
 - `FLIGHT_MESSAGES` in `src/data/christmas.ts` holds messages that show after a mission.
 
-The browser keeps the progress of the game. The songs stay in the MongoDB bucket `christmas_music`. The music needs `MONGODB_URI`. `src/lib/flight/playlist.ts` chooses the songs for each mission by their titles.
+The browser keeps the progress of the game. The songs stay in the MongoDB bucket `christmas_music`. The music needs `MONGODB_URI`. `src/lib/flight/playlist.ts` chooses the songs by their titles. Each ship has its own first song in a mission. Outside a mission, only The Throne Room plays.
 
 The songs have no passcode now. Anyone who has the address of the game can play them. To add a passcode, set this server environment variable. Then the server sends a song only after the visitor enters the passcode.
 

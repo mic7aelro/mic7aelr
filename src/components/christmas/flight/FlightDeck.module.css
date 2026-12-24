@@ -355,26 +355,6 @@
   -webkit-user-select: text;
 }
 
-.music ul {
-  list-style: none;
-}
-
-.music li button {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  width: 100%;
-  min-height: 2.9rem;
-  border: 0;
-  background: transparent;
-  text-align: left;
-}
-
-.music li button[aria-pressed='true'] {
-  color: var(--accent);
-  font-weight: 700;
-}
-
 /* In flight */
 .stick {
   position: absolute;

@@ -28,6 +28,7 @@ export interface FlightSave {
   steering: 'tilt' | 'touch';
   invert: boolean;
   sound: boolean;
+  music: boolean;
 }
 
 export const newSave = (): FlightSave => ({
@@ -39,6 +40,7 @@ export const newSave = (): FlightSave => ({
   steering: 'tilt',
   invert: false,
   sound: true,
+  music: true,
 });
 
 export const upgradeCost = (rank: number) => Math.round((130 * (rank + 1) ** 1.6) / 10) * 10;
@@ -87,6 +89,7 @@ export function parseSave(text: string | null): FlightSave {
       steering: data.steering === 'touch' ? 'touch' : 'tilt',
       invert: data.invert === true,
       sound: data.sound !== false,
+      music: data.music !== false,
     };
   } catch {
     return base;

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { AREA, CAMPAIGNS, LEVEL_COUNT, createLevel, type CampaignId } from './levels';
-import { MAX_RANK, buyUpgrade, finishLevel, newSave, parseSave, upgradeCost, type FlightSave, type UpgradeId } from './save';
+import { MAX_RANK, SHIPS, buyUpgrade, finishLevel, newSave, parseSave, upgradeCost, type FlightSave, type UpgradeId } from './save';
 import { createFlight, findTarget, flightResult, isEnemy, stepFlight, type FlightInput, type FlightState } from './sim';
-import { songsForMission } from './playlist';
+import { songsForMenu, songsForMission } from './playlist';
 import { MAX_PART, readRange } from './range';
+import { explosion, gunSounds } from './synth';
 import { createTiltFilter, findTurn, poseFromGravity, readGravity, readPose, steerFromPose } from './tilt';
 
 /** A test pilot. It sees like a person, reacts late and does not aim perfectly. */
@@ -116,6 +117,18 @@ describe.each(Object.keys(CAMPAIGNS) as CampaignId[])('missions: %s', (campaign)
     expect(tries.every(Number.isFinite), report).toBe(true);
     // The first missions are easy.
     expect(tries.slice(0, 4), report).toEqual([1, 1, 1, 1]);
+  });
+
+  it('ends a ring mission when the pilot has enough rings, or cannot get enough', () => {
+    const level = createLevel(campaign, 1);
+    const won = fly(campaign, 1, newSave(), 1);
+    expect([won.status, won.score]).toEqual(['won', level.target]);
+    expect(won.time).toBeLessThan(level.duration - 5);
+    // This pilot flies into a corner and gets no ring there.
+    const state = createFlight(level, newSave());
+    while (state.status === 'flying') stepFlight(state, { x: 1, y: -1, fire: false, missile: false }, 1 / 60);
+    expect(state.status).toBe('lost');
+    expect(state.time).toBeLessThan(level.duration);
   });
 
   it('needs upgrades at the end', () => {
@@ -235,19 +248,41 @@ describe('frame rate', () => {
   });
 });
 
-describe('songs for a mission', () => {
-  const all = ['Danger Zone', 'Mighty Wings', 'The Asteroid Field', 'The Imperial March'].map((title) => ({ id: title, title }));
-  const titles = (campaign: string, sector: string) => songsForMission(all, campaign, sector).map(({ title }) => title);
-  it('gives each campaign its own songs', () => {
-    expect(titles('jets', 'gulf')).toEqual(['Danger Zone', 'Mighty Wings']);
-    expect(titles('space', 'hoth')).toEqual(['The Asteroid Field', 'The Imperial March']);
+describe('songs', () => {
+  const all = ['Danger Zone', 'Mighty Wings', 'The Asteroid Field', 'The Imperial March', 'The Throne Room'].map((title) => ({ id: title, title }));
+  const titles = (ship: string, sector: string) => songsForMission(all, ship, sector).map(({ title }) => title);
+  it('gives each ship its own first song', () => {
+    expect(titles('f16', 'gulf')).toEqual(['Danger Zone', 'Mighty Wings']);
+    expect(titles('f14', 'gulf')).toEqual(['Mighty Wings', 'Danger Zone']);
+    expect(titles('awing', 'hoth')).toEqual(['The Asteroid Field', 'The Imperial March']);
+    expect(titles('tie', 'hoth')).toEqual(['The Imperial March', 'The Asteroid Field']);
   });
   it('gives the asteroids and the Death Star one song each', () => {
-    expect(titles('space', 'asteroids')).toEqual(['The Asteroid Field']);
-    expect(titles('space', 'deathstar')).toEqual(['The Imperial March']);
+    expect(titles('tie', 'asteroids')).toEqual(['The Asteroid Field']);
+    expect(titles('awing', 'deathstar')).toEqual(['The Imperial March']);
   });
-  it('uses every song if none fits', () => {
-    expect(songsForMission(all.slice(0, 1), 'space', 'hoth')).toEqual(all.slice(0, 1));
+  it('plays The Throne Room outside missions, and only there', () => {
+    expect(songsForMenu(all).map(({ title }) => title)).toEqual(['The Throne Room']);
+    for (const { id } of SHIPS) for (const sector of ['gulf', 'hoth', 'asteroids', 'deathstar']) expect(titles(id, sector)).not.toContain('The Throne Room');
+    expect(songsForMenu(all.slice(0, 4))).toEqual([]);
+  });
+});
+
+describe('sounds', () => {
+  const rate = 24000;
+  it('makes clean sounds for each gun', () => {
+    for (const gun of ['cannon', 'blaster', 'howler'] as const) {
+      for (const samples of gunSounds(gun, rate)) {
+        expect(samples.every(Number.isFinite)).toBe(true);
+        expect(Math.max(...samples.map(Math.abs))).toBeCloseTo(0.9, 2);
+        expect(Math.abs(samples[samples.length - 1])).toBeLessThan(0.001);
+      }
+    }
+  });
+  it('makes an explosion that gets quiet', () => {
+    const samples = explosion(rate, 1, 3);
+    const power = (from: number) => samples.slice(from * rate, (from + 0.1) * rate).reduce((sum, value) => sum + value * value, 0);
+    expect(power(0)).toBeGreaterThan(power(0.85) * 20);
   });
 });
 

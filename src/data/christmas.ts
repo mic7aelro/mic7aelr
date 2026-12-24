@@ -28,11 +28,11 @@ export const CHRISTMAS_PRESENTS: ChristmasPresent[] = [
   },
   {
     id: 'mom', label: 'Mom', greeting: 'Merry Christmas, Mom', pattern: 'flowers', seed: 11, gift: VERSE_JAR,
-    names: ['09huhtbms0y', '19xjo4nnkig', '2gjn49b9ezb'],
+    names: ['09huhtbms0y', '19xjo4nnkig', '2gjn49b9ezb', '1tqsbr3rdbe', '1jjubmwuz13', '16sw777bury'],
   },
   {
     id: 'dad', label: 'Dad', greeting: 'Merry Christmas, Dad', pattern: 'stars', seed: 61, gift: FLIGHT_DECK,
-    names: ['1uo4fh3xtcf'],
+    names: ['1uo4fh3xtcf', '14gitjp9dmm', '0b9liviryvy'],
   },
   {
     id: 'mel', label: 'Mel', greeting: 'Merry Christmas, Mel', pattern: 'stripes', seed: 17, gift: VERSE_JAR,
