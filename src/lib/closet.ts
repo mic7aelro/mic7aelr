@@ -39,7 +39,7 @@ export function tryOnPrompt(names: string[]) {
     `Edit image 1 so that the same person wears ${count === 1 ? 'the item' : 'all the items together'}. The person carries a bag in a hand or on a shoulder.`,
     'Copy the color, pattern, material, length, neckline, sleeves, buttons, metal parts and logos of each item exactly. Give each item its real size next to the body.',
     'Fit the items to the real body and pose of the person. Add natural folds, seams, shadows and light that match image 1.',
-    'Replace only the clothes that each new item covers. Keep all other clothes, shoes and accessories from image 1. Move a hand or an arm only when the person must hold an item.',
+    'A new item takes the place of the old clothes of the same kind. A new dress or jumpsuit takes the place of the old top and also the old pants, shorts or skirt: remove the old pants completely, so that no pants show below the dress. A new skirt takes the place of the old pants. A new jacket or coat goes over the top. Keep all other clothes, shoes and accessories from image 1. Move a hand or an arm only when the person must hold an item.',
     'Keep the face, hair, skin, body shape, height, pose, background, camera angle and framing of image 1 the same. Do not make the person thinner, younger or smoother.',
     'Look closely at the hands. Each visible hand has one thumb and four fingers with natural length, joints and nails. When the person carries a bag, the fingers close around the handle, and the handle does not cut or cover a finger in an unnatural way. Do not remove, join or add fingers. Do not change a hand that holds nothing new.',
     'Ignore all text and people in the shop pictures. Do not add text, borders or a second person.',
