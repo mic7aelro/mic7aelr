@@ -202,6 +202,73 @@ function orchid(): Plant {
   return plant.finish(0.014);
 }
 
+function sunflower(): Plant {
+  const plant = new Builder();
+  const [skin, green, stalk] = [petalSkin(), leafSkin(), plain('#6c9440', 0.7)];
+  const random = seededRandom(29);
+  shoot(plant);
+  const head = (size: number) => {
+    const bloom = new THREE.Group();
+    for (let ring = 0; ring < 3; ring += 1) {
+      const count = 19 - ring * 2;
+      for (let i = 0; i < count; i += 1) {
+        const turn = new THREE.Group();
+        turn.rotation.z = (i / count) * 6.283 + ring * 0.17 + (random() - 0.5) * 0.09;
+        add(turn, petal({
+          long: 0.4 - ring * 0.045, wide: 0.13, belly: 0.5, curl: 0.16 + random() * 0.22, cup: 0.28, colors: ['#d9780f', '#f7b415', '#ffd23a'], vein: 0.22, detail: 9,
+        }), skin, [0, 0.26, ring * 0.014], [0.14 + ring * 0.2 + (random() - 0.5) * 0.16, 0, 0]);
+        bloom.add(turn);
+      }
+    }
+    add(bloom, new THREE.SphereGeometry(0.3, 40, 20).scale(1, 1, 0.24), plain('#3d2413', 0.95));
+    // The seeds follow the spiral that real sunflowers have.
+    const seeds = [plain('#2e1a0e', 0.9), plain('#6b3d17', 0.9), plain('#b5761f', 0.85)];
+    for (let i = 0; i < 330; i += 1) {
+      const far = Math.sqrt(i / 330);
+      const angle = i * 2.39996;
+      add(bloom, new THREE.ConeGeometry(0.012, 0.045, 5).rotateX(Math.PI / 2), seeds[far > 0.82 ? 2 : far > 0.5 || far < 0.16 ? 1 : 0], [Math.cos(angle) * far * 0.285, Math.sin(angle) * far * 0.285, 0.024 + Math.sqrt(1 - (far * 0.95) ** 2) * 0.066]);
+    }
+    for (let i = 0; i < 13; i += 1) {
+      const turn = new THREE.Group();
+      turn.rotation.z = (i / 13) * 6.283;
+      add(turn, petal({ long: 0.3, wide: 0.13, belly: 0.35, curl: 0.3, colors: ['#5d8a37', '#6f9d42', '#93b95a'], detail: 7 }), green, [0, 0.2, -0.05], [-0.15, 0, 0]);
+      bloom.add(turn);
+    }
+    add(bloom, new THREE.SphereGeometry(0.17, 24, 14).scale(1, 1, 0.6), stalk, [0, 0, -0.07]);
+    bloom.scale.setScalar(size);
+    const holder = new THREE.Group();
+    holder.add(join(bloom));
+    return holder;
+  };
+  const stems: { points: Spot[]; thick: number; from: number; size: number; turn: [number, number] }[] = [
+    { points: [[0, 0, 0], [0.04, 0.8, 0], [-0.03, 1.55, 0], [0, 2.1, 0.03], [0, 2.24, 0.14]], thick: 0.055, from: 0.06, size: 1.16, turn: [0.02, 0] },
+    { points: [[-0.12, 0, 0.1], [-0.3, 0.55, 0.12], [-0.5, 1.05, 0.14], [-0.56, 1.32, 0.18], [-0.57, 1.4, 0.26]], thick: 0.036, from: 0.2, size: 0.7, turn: [0.05, -0.28] },
+    { points: [[0.14, 0, 0.06], [0.34, 0.5, 0.1], [0.54, 0.86, 0.14], [0.6, 1.05, 0.18], [0.61, 1.11, 0.25]], thick: 0.032, from: 0.28, size: 0.56, turn: [0.05, 0.32] },
+  ];
+  stems.forEach(({ points, thick, from, size, turn }, n) => {
+    const { shape, curve } = taper(points, thick, thick * 0.72, 40, 12);
+    plant.vine(shape, stalk, from, 0.4);
+    const count = n ? 4 : 8;
+    for (let i = 0; i < count; i += 1) {
+      const at = 0.16 + (i / count) * 0.66;
+      const leaf = new THREE.Group();
+      const long = (0.58 - at * 0.22) * (n ? 0.72 : 1);
+      add(leaf, taper([[0, 0, 0], [0, 0.07, 0.05], [0, 0.12, 0.13]], 0.012, 0.008, 6, 6).shape, stalk);
+      add(leaf, petal({ long, wide: long * 0.82, belly: 0.34, curl: 0.34, cup: 0.16, wave: 0.012, colors: ['#5c8a36', '#3f7a33', '#73a848'], vein: 0.3 }), green, [0, 0.12, 0.13], [1.25, 0, 0]);
+      leaf.position.copy(curve.getPointAt(at));
+      leaf.rotation.y = i * 2.4 + n * 1.3 + 0.6;
+      plant.pop(join(leaf), from + 0.08 + at * 0.34, 0.14);
+    }
+    const bloom = head(size);
+    bloom.position.copy(curve.getPointAt(1));
+    bloom.rotation.set(turn[0], turn[1], 0, 'YXZ');
+    plant.pop(bloom, 0.54 + n * 0.12, 0.22);
+    // The flower looks down at first. Then it lifts its face.
+    plant.move(0.6 + n * 0.12, 0.26, (t) => { bloom.rotation.x = turn[0] + (1 - soft(t)) * 0.75; });
+  });
+  return plant.finish(0.01);
+}
+
 function lily(): Plant {
   const plant = new Builder();
   const [skin, green, stalk] = [petalSkin(), leafSkin(), plain('#5f8a3c')];
@@ -597,5 +664,5 @@ function jasmine(): Plant {
   return plant.finish(0.004);
 }
 
-const PLANTS: Record<PlantId, () => Plant> = { orchid, lily, avocado, olive, cactus, mango, jasmine };
+const PLANTS: Record<PlantId, () => Plant> = { orchid, sunflower, lily, avocado, olive, cactus, mango, jasmine };
 export const createPlant = (id: PlantId) => PLANTS[id]();

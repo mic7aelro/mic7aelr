@@ -34,7 +34,7 @@ export function dayPart(hour: number): keyof typeof DAY {
 
 /** The middle of each plant, and how far the camera stands from it. `shoot` is the same for the small shoot. */
 const VIEWS: Record<PlantId, { middle: number; far: number; shoot?: [middle: number, far: number] }> = {
-  orchid: { middle: 1.2, far: 7.6 }, lily: { middle: 1.25, far: 7.4 }, jasmine: { middle: 1.35, far: 8.4, shoot: [1.3, 5.2] }, cactus: { middle: 1.3, far: 8.7 },
+  orchid: { middle: 1.2, far: 7.6 }, sunflower: { middle: 1.5, far: 8.6 }, lily: { middle: 1.25, far: 7.4 }, jasmine: { middle: 1.35, far: 8.4, shoot: [1.3, 5.2] }, cactus: { middle: 1.3, far: 8.7 },
   avocado: { middle: 1.9, far: 11 }, olive: { middle: 1.75, far: 11.2 }, mango: { middle: 2.15, far: 12.4 },
 };
 const CIRCLE = 5.6;
@@ -205,7 +205,7 @@ export function createGardenView(canvas: HTMLCanvasElement, hour: number) {
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: '#ffe9a0', transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, fog: false }));
     glow.position.set(x, 0.45, z);
     scene.add(glow);
-    return { ...VIEWS[id], plant, angle, glow, amount: SHOOT, target: SHOOT };
+    return { ...VIEWS[id], place, plant, angle, glow, amount: SHOOT, target: SHOOT };
   });
 
   scene.add(new THREE.HemisphereLight(look.top, '#5f7340', 0.75 * look.air + 0.25));
@@ -266,7 +266,7 @@ export function createGardenView(canvas: HTMLCanvasElement, hour: number) {
     /** The plant whose voice plays now */
     setActive(index: number | null) { active = index; },
 
-    /** `page` 0 is the full garden. Pages 1 to 7 are the plants. The page can be between two numbers. */
+    /** `page` 0 is the full garden. Each next page is one plant. The page can be between two numbers. */
     draw(seconds: number, dt: number, page: number) {
       time.value = calm ? 0 : seconds;
       for (const item of plants) {
@@ -277,7 +277,8 @@ export function createGardenView(canvas: HTMLCanvasElement, hour: number) {
         }
         if (!calm) item.plant.sway(seconds + item.angle * 3);
         const young = Math.max(0, 1 - (item.amount - SHOOT) * 2.2);
-        item.glow.material.opacity = young * (0.34 + (calm ? 0 : Math.sin(seconds * 1.6 + item.angle * 5) * 0.1));
+        // In daylight and near the camera, a strong light would hide the shoot.
+        item.glow.material.opacity = young * (look.night ? 1 : 0.55) * (1 - Math.min(1, page) * 0.5) * (0.34 + (calm ? 0 : Math.sin(seconds * 1.6 + item.angle * 5) * 0.1));
         item.glow.scale.setScalar(1.7 + (1 - Math.min(1, page)) * 2.2);
       }
 
@@ -295,6 +296,11 @@ export function createGardenView(canvas: HTMLCanvasElement, hour: number) {
       const away = camera.aspect > 0.8 ? 18 : 28;
       wide.set(Math.sin(turn) * away, camera.aspect > 0.8 ? 9 : 10, Math.cos(turn) * away);
       deep.set(0, camera.aspect > 0.8 ? -1.6 : -6, 0);
+      // The plants on the other side of the circle would be in front of the camera.
+      for (const item of plants) {
+        item.place.visible = close < 0.6 || Math.cos(item.angle - angle) > -0.5;
+        item.glow.visible = item.place.visible;
+      }
       camera.position.copy(wide).lerp(eye, close);
       camera.lookAt(deep.lerp(aim, close));
       const fov = 40 + (34 - 40) * close;
