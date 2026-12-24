@@ -100,6 +100,14 @@ The `/christmas/verse-jar` route takes any word and gives a Bible verse. It uses
 - `src/lib/verse-match.ts` finds verses for a word. It looks for a theme first, then for the word in the verses. If it finds nothing, it uses a verse that is good on any day.
 - `src/lib/shake.ts` reads the motion of the phone. A phone sends motion data only over HTTPS or from `localhost`.
 
+### Jets grid
+
+The `/christmas/jets-grid` route is a grid game about players of the Jets. Each square needs a player who fits two clues. A new grid comes every day.
+
+- `src/lib/jets-grid.ts` holds the clues, the rules and the search.
+- `src/data/jets-players.json` holds the players. `scripts/build-jets-data.mjs` makes this file from the public nflverse data (CC BY 4.0). The page must show the name of this source.
+- The roster data starts in 1960, the draft data in 1980 and the season data in 1999. The clues say so where it matters.
+
 ### Garden
 
 The `/christmas/garden` route holds voice notes for Mom. A plant grows while its note plays, and it stays grown after that. The sky follows the time of day.
