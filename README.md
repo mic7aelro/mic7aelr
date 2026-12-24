@@ -93,3 +93,20 @@ The `/christmas/verse-jar` route takes any word and gives a Bible verse. It uses
 - `src/data/verses.ts` holds the verses and the words of each theme. The text is the King James Version.
 - `src/lib/verse-match.ts` finds verses for a word. It looks for a theme first, then for the word in the verses. If it finds nothing, it uses a verse that is good on any day.
 - `src/lib/shake.ts` reads the motion of the phone. A phone sends motion data only over HTTPS or from `localhost`.
+
+### Flight deck
+
+The `/christmas/flight-deck` route is a flight game. The pilot tilts the phone to steer and presses the screen to shoot. The game works only on a wide screen.
+
+- `src/lib/flight/levels.ts` builds the missions. Each of the two campaigns has 45 missions.
+- `src/lib/flight/sim.ts` holds the rules. It draws nothing, so `flight.test.ts` can fly every mission with a test pilot.
+- `src/components/christmas/flight` draws the ships and the worlds, and makes the sound effects.
+- `FLIGHT_MESSAGES` in `src/data/christmas.ts` holds messages that show after a mission.
+
+The browser keeps the progress of the game. The songs stay in the MongoDB bucket `christmas_music`. The server sends a song only after the visitor enters the passcode. Add this server environment variable. It also needs `MONGODB_URI`.
+
+```text
+DAD_MUSIC_PASSCODE=
+```
+
+To upload the songs, keep the MP3 files outside this repository and run `node scripts/upload-flight-music.mjs <folder> --apply`.

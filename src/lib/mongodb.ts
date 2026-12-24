@@ -42,3 +42,11 @@ export function isFantasyConfigured() {
 export async function getFantasyDatabase() {
   return getDatabase();
 }
+
+export function isChristmasConfigured() {
+  return isMongoConfigured();
+}
+
+export async function getChristmasDatabase() {
+  return getDatabase();
+}
