@@ -31,11 +31,13 @@ const JETS_GRID = { title: 'Your own Jets grid', link: { href: '/christmas/jets-
 
 const PHONE = { title: 'Your own phone', link: { href: '/christmas/phone', label: 'Pick it up' } };
 
+const FITTING_ROOM = { title: 'Your own fitting room', link: { href: '/christmas/fitting-room', label: 'Step inside' } };
+
 const FLIGHT_DECK = { title: 'Your own flight deck', link: { href: '/christmas/flight-deck', label: 'Climb in' } };
 
 export const CHRISTMAS_PRESENTS: ChristmasPresent[] = [
   {
-    id: 'marla', label: 'Marla', greeting: 'Merry Christmas, Marla', pattern: 'hearts', seed: 29, gift: { title: 'The gift' },
+    id: 'marla', label: 'Marla', greeting: 'Merry Christmas, Marla', pattern: 'hearts', seed: 29, gift: FITTING_ROOM,
     names: ['1rnsfcqt3ne', '1zu313i42rs'],
   },
   {

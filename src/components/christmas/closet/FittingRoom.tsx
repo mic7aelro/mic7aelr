@@ -1,0 +1,294 @@
+'use client';
+
+import { Camera, Check, DownloadSimple, Plus, X } from '@phosphor-icons/react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { MOST_ITEMS } from '@/lib/closet';
+import { BackLink } from '../BackLink';
+import { useBrowserColor } from '../useBrowserColor';
+import { keepPicture, readPictures, removePicture, shrink, toDataUrl, type Picture } from './closet-store';
+import { drawVelvet } from './velvet';
+import styles from './FittingRoom.module.css';
+
+type Tab = 'item' | 'look';
+
+/** The curtain needs this time to close before the picture behind it changes. */
+const CURTAIN_MS = 1100;
+
+const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+/** Gives each picture an address for the page and removes the address later. */
+function useAddresses(pictures: Picture[]) {
+  const known = useRef(new Map<string, { image: string; before?: string }>());
+  const addresses = useMemo(() => {
+    const map = known.current;
+    for (const { id, image, before } of pictures) if (!map.has(id)) map.set(id, { image: URL.createObjectURL(image), before: before && URL.createObjectURL(before) });
+    return map;
+  }, [pictures]);
+  useEffect(() => () => {
+    for (const { image, before } of known.current.values()) {
+      URL.revokeObjectURL(image);
+      if (before) URL.revokeObjectURL(before);
+    }
+    known.current.clear();
+  }, []);
+  return (id: string | undefined) => (id === undefined ? undefined : addresses.get(id));
+}
+
+export function FittingRoom() {
+  const [pictures, setPictures] = useState<Picture[] | null>(null);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [lookId, setLookId] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>('item');
+  const [before, setBefore] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [closed, setClosed] = useState(true);
+  const [edit, setEdit] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const curtainRefs = [useRef<HTMLCanvasElement>(null), useRef<HTMLCanvasElement>(null)];
+  const mirrorRef = useRef<HTMLDivElement>(null);
+  const requestRef = useRef<AbortController | null>(null);
+
+  useBrowserColor('#1d1016');
+
+  const all = useMemo(() => pictures ?? [], [pictures]);
+  const addressOf = useAddresses(all);
+  const me = all.find(({ kind }) => kind === 'me');
+  const items = all.filter(({ kind }) => kind === 'item');
+  const looks = all.filter(({ kind }) => kind === 'look');
+  const look = looks.find(({ id }) => id === lookId);
+
+  useEffect(() => {
+    readPictures().catch(() => []).then((found) => {
+      setPictures(found);
+      setTimeout(() => setClosed(false), 350);
+    });
+    return () => requestRef.current?.abort();
+  }, []);
+
+  useEffect(() => {
+    const mirror = mirrorRef.current;
+    if (!mirror) return;
+    const observer = new ResizeObserver(() => {
+      curtainRefs.forEach(({ current }, i) => { if (current) drawVelvet(current, mirror.clientWidth * 0.54, mirror.clientHeight, 11 + i * 23); });
+    });
+    observer.observe(mirror);
+    return () => observer.disconnect();
+    // The refs stay the same.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const add = useCallback(async (picture: Picture) => {
+    setPictures((old) => [picture, ...(old ?? []).filter(({ id }) => id !== picture.id)]);
+    try {
+      await keepPicture(picture);
+    } catch {
+      setProblem('This browser has no space to keep the picture. It stays until you close the page.');
+    }
+  }, []);
+
+  const addItems = useCallback(async (files: File[]) => {
+    setProblem(null);
+    setTab('item');
+    for (const file of files) {
+      try {
+        const item: Picture = { id: newId(), kind: 'item', at: Date.now(), image: await shrink(file, 1100) };
+        await add(item);
+        setChosen((old) => (old.length < MOST_ITEMS ? [...old, item.id] : old));
+      } catch {
+        setProblem('One file is not a picture. Use a screenshot or a photo.');
+      }
+    }
+  }, [add]);
+
+  // On a computer, a screenshot can come from the clipboard.
+  useEffect(() => {
+    const paste = (event: ClipboardEvent) => {
+      const files = [...(event.clipboardData?.files ?? [])].filter(({ type }) => type.startsWith('image/'));
+      if (files.length) void addItems(files);
+    };
+    window.addEventListener('paste', paste);
+    return () => window.removeEventListener('paste', paste);
+  }, [addItems]);
+
+  /** Read the files of an input. Then the same file can come again. */
+  const filesOf = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = [...(event.target.files ?? [])];
+    event.target.value = '';
+    return files;
+  };
+
+  async function changeMe(event: ChangeEvent<HTMLInputElement>) {
+    const [file] = filesOf(event);
+    if (!file) return;
+    setProblem(null);
+    try {
+      const picture: Picture = { id: newId(), kind: 'me', at: Date.now(), image: await shrink(file, 1536, 0.88) };
+      if (me) void removePicture(me.id).catch(() => undefined);
+      setPictures((old) => (old ?? []).filter(({ kind }) => kind !== 'me'));
+      setLookId(null);
+      await add(picture);
+    } catch {
+      setProblem('That file is not a picture. Use another photo.');
+    }
+  }
+
+  function remove(id: string) {
+    void removePicture(id).catch(() => undefined);
+    setPictures((old) => (old ?? []).filter((picture) => picture.id !== id));
+    setChosen((old) => old.filter((item) => item !== id));
+    if (id === lookId) setLookId(null);
+  }
+
+  async function tryOn() {
+    const clothes = chosen.map((id) => items.find((item) => item.id === id)).filter((item): item is Picture => Boolean(item));
+    if (busy || !me || !clothes.length) return;
+    setProblem(null);
+    setBusy(true);
+    setClosed(true);
+    setEdit(false);
+    const request = new AbortController();
+    requestRef.current = request;
+    const curtain = new Promise((resolve) => setTimeout(resolve, CURTAIN_MS));
+    try {
+      const response = await fetch('/api/christmas/closet', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ photo: await toDataUrl(me.image), clothes: await Promise.all(clothes.map(({ image }) => toDataUrl(image))) }),
+        signal: request.signal,
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null) as { error?: string } | null;
+        throw new Error(data?.error ?? 'The look did not arrive. Try again.');
+      }
+      const image = await shrink(await response.blob(), 2048, 0.92);
+      const made: Picture = { id: newId(), kind: 'look', at: Date.now(), image, before: me.image };
+      await add(made);
+      await curtain;
+      setLookId(made.id);
+      setBefore(false);
+    } catch (error) {
+      if (!request.signal.aborted) setProblem(error instanceof TypeError ? 'The internet did not answer. Check the connection and try again.' : error instanceof Error ? error.message : 'Try again.');
+      await curtain;
+    } finally {
+      requestRef.current = null;
+      setBusy(false);
+      // The new picture loads behind the curtain.
+      setTimeout(() => setClosed(false), 250);
+    }
+  }
+
+  async function saveLook() {
+    if (!look) return;
+    const file = new File([look.image], 'my-look.jpg', { type: 'image/jpeg' });
+    try {
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file] });
+        return;
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+    }
+    const link = document.createElement('a');
+    link.href = addressOf(look.id)?.image ?? '';
+    link.download = file.name;
+    link.click();
+  }
+
+  const shown = look ? (before ? addressOf(look.id)?.before : addressOf(look.id)?.image) : addressOf(me?.id)?.image;
+  const list = tab === 'item' ? items : looks;
+  const hint = problem ?? (busy ? 'The AI makes your look. Wait about a minute.'
+    : !me ? 'Your photos stay here until you try clothes on. The AI service does not train on them.'
+      : !items.length ? 'Add screenshots of clothes from any shop.'
+        : look ? 'The AI can make mistakes with size and fit.'
+          : chosen.length ? `Choose up to ${MOST_ITEMS} items to wear together.` : 'Choose an item.');
+
+  return (
+    <div className={styles.room}>
+      <header className={styles.top}>
+        <BackLink />
+        <h1>Marla&rsquo;s fitting room</h1>
+      </header>
+
+      <div className={styles.stage}>
+        <div ref={mirrorRef} className={styles.mirror} data-closed={closed}>
+          <div className={styles.glass}>
+            {shown && <img src={shown} alt={look && !before ? 'You in the new clothes' : 'You'} />}
+            {pictures && !me && (
+              <label className={styles.empty}>
+                <Camera weight="light" aria-hidden="true" />
+                <strong>Add a photo of you</strong>
+                <span>Show your body from head to feet.</span>
+                <input type="file" accept="image/*" onChange={(event) => void changeMe(event)} />
+              </label>
+            )}
+          </div>
+          <div className={styles.drapes} aria-hidden="true">
+            <canvas ref={curtainRefs[0]} className={styles.left} />
+            <canvas ref={curtainRefs[1]} className={styles.right} />
+          </div>
+          <div className={styles.frame} aria-hidden="true" />
+        </div>
+        {me && !busy && (
+          <div className={styles.tools}>
+            {look ? (
+              <>
+                <button type="button" aria-pressed={before} onClick={() => setBefore(!before)}>{before ? 'After' : 'Before'}</button>
+                <button type="button" onClick={() => void saveLook()}><DownloadSimple aria-hidden="true" />Save</button>
+                <button type="button" onClick={() => setLookId(null)}>Take it off</button>
+              </>
+            ) : (
+              <label>Change my photo<input type="file" accept="image/*" onChange={(event) => void changeMe(event)} /></label>
+            )}
+          </div>
+        )}
+      </div>
+
+      <section className={styles.rack} aria-label="Clothes and looks">
+        <div className={styles.tabs}>
+          <button type="button" aria-pressed={tab === 'item'} onClick={() => { setTab('item'); setEdit(false); }}>Clothes</button>
+          <button type="button" aria-pressed={tab === 'look'} onClick={() => { setTab('look'); setEdit(false); }}>My looks{looks.length ? ` (${looks.length})` : ''}</button>
+          {list.length > 0 && <button type="button" className={styles.edit} onClick={() => setEdit(!edit)}>{edit ? 'Done' : 'Edit'}</button>}
+        </div>
+        <ul data-lenis-prevent>
+          {tab === 'item' && (
+            <li>
+              <label className={styles.add}>
+                <Plus aria-hidden="true" />
+                Add clothes
+                <input type="file" accept="image/*" multiple disabled={busy} onChange={(event) => void addItems(filesOf(event))} />
+              </label>
+            </li>
+          )}
+          {list.map(({ id }, i) => {
+            const on = tab === 'item' ? chosen.includes(id) : id === lookId;
+            const name = tab === 'item' ? `item ${items.length - i}` : `look ${looks.length - i}`;
+            return (
+              <li key={id} data-on={on}>
+                <button
+                  type="button"
+                  className={styles.hanger}
+                  aria-pressed={on}
+                  aria-label={edit ? `Remove ${name}` : `Choose ${name}`}
+                  disabled={busy}
+                  onClick={() => {
+                    if (edit) remove(id);
+                    else if (tab === 'look') { setLookId(id); setBefore(false); }
+                    else setChosen((old) => (old.includes(id) ? old.filter((item) => item !== id) : [...old, id].slice(-MOST_ITEMS)));
+                  }}
+                >
+                  <img src={addressOf(id)?.image} alt="" />
+                  {(edit || on) && <span aria-hidden="true">{edit ? <X weight="bold" /> : <Check weight="bold" />}</span>}
+                </button>
+              </li>
+            );
+          })}
+          {tab === 'look' && !looks.length && <li className={styles.none}>Your looks show here.</li>}
+        </ul>
+        <p role="status" data-problem={Boolean(problem)}>{hint}</p>
+        <button type="button" className={styles.primary} disabled={busy || !me || !chosen.length} onClick={() => void tryOn()}>
+          {busy ? 'Getting dressed' : chosen.length > 1 ? `Try on ${chosen.length} items` : 'Try it on'}
+        </button>
+      </section>
+    </div>
+  );
+}
