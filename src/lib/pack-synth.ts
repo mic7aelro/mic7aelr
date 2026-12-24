@@ -50,3 +50,41 @@ export function revealSound(rate: number) {
   }
   return finish(samples, rate);
 }
+
+/** A big stadium lamp goes on: a heavy switch, then the hum of the lamp */
+export function lampSound(rate: number) {
+  const random = seededRandom(31);
+  const samples = new Float32Array(Math.round(rate * 0.75));
+  let low = 0;
+  for (let i = 0; i < samples.length; i += 1) {
+    const time = i / rate;
+    low += ((random() * 2 - 1) - low) * (1 - Math.exp((-TURN * 900) / rate));
+    samples[i] = Math.sin(TURN * (58 * time + 3 * (1 - Math.exp(-time * 40)))) * Math.exp(-time * 13) * 1.2
+      + low * Math.exp(-time * 46) * 2.4 + Math.sin(TURN * 120 * time) * Math.min(1, time * 14) * Math.exp(-time * 6) * 0.13;
+  }
+  return finish(samples, rate);
+}
+
+/** One step of the number that counts up */
+export function tickSound(rate: number) {
+  const samples = new Float32Array(Math.round(rate * 0.06));
+  for (let i = 0; i < samples.length; i += 1) {
+    const time = i / rate;
+    samples[i] = Math.sin(TURN * 1900 * time) * Math.exp(-time * 120) + 0.5 * Math.sin(TURN * 640 * time) * Math.exp(-time * 80);
+  }
+  return finish(samples, rate);
+}
+
+/** The light of the tunnel changes: a very deep hit that opens into a wide wave */
+export function boomSound(rate: number) {
+  const random = seededRandom(47);
+  const samples = new Float32Array(Math.round(rate * 2.2));
+  let [low, high] = [0, 0];
+  for (let i = 0; i < samples.length; i += 1) {
+    const time = i / rate;
+    low += ((random() * 2 - 1) - low) * (1 - Math.exp((-TURN * (2600 * Math.exp(-time * 3) + 160)) / rate));
+    high += (low - high) * (1 - Math.exp((-TURN * 60) / rate));
+    samples[i] = Math.sin(TURN * (36 * time + 7 * (1 - Math.exp(-time * 9)))) * Math.exp(-time * 2.1) * 1.4 + (low - high) * Math.exp(-time * 2.6) * 1.5;
+  }
+  return finish(samples, rate);
+}

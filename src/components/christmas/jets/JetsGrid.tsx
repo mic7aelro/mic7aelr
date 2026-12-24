@@ -4,7 +4,7 @@ import { SpeakerHigh, SpeakerSlash, X } from '@phosphor-icons/react';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { JETS_MESSAGE } from '@/data/christmas';
 import { PLAYERS, answersFor, checkAnswer, dayNumber, findPlayers, type GridPlayer } from '@/lib/jets-grid';
-import { isPackCard, shareText, type Card } from '@/lib/jets-rarity';
+import { cardOf, isPackCard, shareText, type Card } from '@/lib/jets-rarity';
 import { GUESSES, cardsOf, filledOf, gridOf, isOver, newRound, openDay, readSaved, record, streakOf, type Mode, type Saved } from '@/lib/jets-save';
 import { BackLink } from '../BackLink';
 import { faceOf } from '@/lib/jets-faces';
@@ -14,7 +14,7 @@ import { ClueLabel } from './ClueLabel';
 import { createCrowd, type CrowdSound } from './crowd';
 import { History } from './History';
 import { Logo } from './Logo';
-import { PackRip } from './PackRip';
+import { LARGE_FACE, PackRip } from './PackRip';
 import { SMALL_FACE, SquareCard } from './SquareCard';
 import { createStadium } from './stadium';
 import styles from './JetsGrid.module.css';
@@ -188,7 +188,7 @@ export function JetsGrid() {
     if (verdict === 'right') {
       setSecret([...secret, open]);
       // Load the photo now, so it is ready when the card turns.
-      const face = faceOf(player, SMALL_FACE);
+      const face = faceOf(player, isPackCard(cardOf(player, ...clues).tier) ? LARGE_FACE : SMALL_FACE);
       if (face) Object.assign(new Image(), { referrerPolicy: 'no-referrer', src: face });
       setNote(isOver(next) ? 'Tap your cards to see your score.' : `${player.name} is right. Tap the card to see its rarity.`);
       stadiumRef.current?.cheer(0.6);
