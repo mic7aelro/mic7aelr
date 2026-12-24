@@ -15,6 +15,11 @@ describe('fitting room request', () => {
       expect(readTryOn(body as Record<string, unknown> | null)).toBeNull();
     }
   });
+  it('protects the real body of the person', () => {
+    const prompt = tryOnPrompt(['Silk shirt']);
+    expect(prompt).toContain('Fit the items to the real body and pose of the person.');
+    expect(prompt).toContain('Do not make the person thinner, younger or smoother.');
+  });
   it('counts the pictures in the instructions', () => {
     expect(tryOnPrompt([''])).toContain('Image 2 is a shop picture of one item');
     expect(tryOnPrompt(['', 'Silk shirt', ''])).toContain('Images 2 to 4 are shop pictures of 3 items');

@@ -282,7 +282,7 @@ export function FittingRoom() {
     : !me ? 'Your photos stay here until you try clothes on. The AI service does not train on them.'
       : !items.length ? 'Add screenshots of clothes, shoes or bags from any shop.'
         : look?.id === EXAMPLE_LOOK ? 'Drag the line to see before and after. Then tap “Take it off” and try something new.'
-        : look ? 'Drag the line to see before and after. The AI can make mistakes with size and fit.'
+        : look ? 'Drag the line to see before and after. If something looks off, the AI got it wrong, not you.'
           : chosen.length ? `Choose up to ${MOST_ITEMS} items to wear together.` : 'Choose an item.');
 
   return (
