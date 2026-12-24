@@ -1,11 +1,13 @@
 'use client';
 
-import { Camera, Check, DownloadSimple, Plus, X } from '@phosphor-icons/react';
+import { Camera, Check, CoatHanger, DownloadSimple, Plus } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { MOST_ITEMS } from '@/lib/closet';
+import { readShopLink, type Shelf, type ShopItem } from '@/lib/shop-link';
 import { BackLink } from '../BackLink';
 import { useBrowserColor } from '../useBrowserColor';
-import { keepPicture, readPictures, removePicture, shrink, toDataUrl, type Picture } from './closet-store';
+import { Closet, type WaitingLink } from './Closet';
+import { holdCloset, keepPicture, readPictures, removePicture, shrink, toDataUrl, type Picture } from './closet-store';
 import { drawVelvet } from './velvet';
 import styles from './FittingRoom.module.css';
 
@@ -42,7 +44,9 @@ export function FittingRoom() {
   const [before, setBefore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [closed, setClosed] = useState(true);
-  const [edit, setEdit] = useState(false);
+  const [inCloset, setInCloset] = useState(false);
+  const [waiting, setWaiting] = useState<WaitingLink | null>(null);
+  const [reading, setReading] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const curtainRefs = [useRef<HTMLCanvasElement>(null), useRef<HTMLCanvasElement>(null)];
   const mirrorRef = useRef<HTMLDivElement>(null);
@@ -81,34 +85,75 @@ export function FittingRoom() {
     setPictures((old) => [picture, ...(old ?? []).filter(({ id }) => id !== picture.id)]);
     try {
       await keepPicture(picture);
+      void holdCloset();
     } catch {
       setProblem('This browser has no space to keep the picture. It stays until you close the page.');
     }
   }, []);
 
-  const addItems = useCallback(async (files: File[]) => {
+  const addItems = useCallback(async (files: File[], shelf?: Shelf) => {
+    if (!files.length) return;
     setProblem(null);
     setTab('item');
-    for (const file of files) {
+    for (const [i, file] of files.entries()) {
       try {
-        const item: Picture = { id: newId(), kind: 'item', at: Date.now(), image: await shrink(file, 1100) };
+        const item: Picture = { id: newId(), kind: 'item', at: Date.now(), image: await shrink(file, 1100), shelf, ...(i === 0 && waiting) };
         await add(item);
-        setChosen((old) => (old.length < MOST_ITEMS ? [...old, item.id] : old));
+        setWaiting(null);
+        // In the closet, she stores a piece. In the room, she wants to wear it.
+        if (!inCloset) setChosen((old) => (old.length < MOST_ITEMS ? [...old, item.id] : old));
       } catch {
         setProblem('One file is not a picture. Use a screenshot or a photo.');
       }
     }
+  }, [add, waiting, inCloset]);
+
+  /** Read a shop page on the server. The value is true when the item hangs in the closet. */
+  const addLink = useCallback(async (text: string) => {
+    const link = readShopLink(text);
+    setWaiting(null);
+    if (!link) {
+      setProblem('That is not a shop link. Copy the link of one item.');
+      return false;
+    }
+    setProblem(null);
+    setReading(true);
+    try {
+      const response = await fetch('/api/christmas/closet/link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ link: link.href }) });
+      const data = await response.json().catch(() => null) as (Partial<ShopItem> & Partial<WaitingLink> & { error?: string }) | null;
+      if (!response.ok || !data?.image) {
+        if (data?.link && data.shop) setWaiting({ link: data.link, shop: data.shop });
+        setProblem(data?.error ?? 'The closet did not read this link. Add a screenshot.');
+        return false;
+      }
+      const image = await (await fetch(data.image)).blob();
+      const item: Picture = { id: newId(), kind: 'item', at: Date.now(), image, shelf: data.shelf ?? undefined, title: data.title || undefined, shop: data.shop, link: link.href };
+      await add(item);
+      return true;
+    } catch {
+      setProblem('The internet did not answer. Check the connection and try again.');
+      return false;
+    } finally {
+      setReading(false);
+    }
   }, [add]);
 
-  // On a computer, a screenshot can come from the clipboard.
+  // On a computer, a screenshot or a link can come from the clipboard.
   useEffect(() => {
     const paste = (event: ClipboardEvent) => {
       const files = [...(event.clipboardData?.files ?? [])].filter(({ type }) => type.startsWith('image/'));
       if (files.length) void addItems(files);
+      else if (!(event.target instanceof HTMLInputElement)) {
+        const text = event.clipboardData?.getData('text/plain') ?? '';
+        if (readShopLink(text)) {
+          setInCloset(true);
+          void addLink(text);
+        }
+      }
     };
     window.addEventListener('paste', paste);
     return () => window.removeEventListener('paste', paste);
-  }, [addItems]);
+  }, [addItems, addLink]);
 
   /** Read the files of an input. Then the same file can come again. */
   const filesOf = (event: ChangeEvent<HTMLInputElement>) => {
@@ -139,13 +184,30 @@ export function FittingRoom() {
     if (id === lookId) setLookId(null);
   }
 
+  function move(id: string, shelf: Shelf | undefined) {
+    const item = items.find((picture) => picture.id === id);
+    if (!item) return;
+    const moved = { ...item, shelf };
+    setPictures((old) => (old ?? []).map((picture) => (picture.id === id ? moved : picture)));
+    keepPicture(moved).catch(() => setProblem('The browser did not keep this change.'));
+  }
+
+  function wear(id: string) {
+    const shelfOf = (item: string) => items.find((picture) => picture.id === item)?.shelf;
+    const shelf = shelfOf(id);
+    // She can wear two tops, but only one dress, one pair of shoes, one bag and one bottom.
+    const single = shelf && shelf !== 'tops' && shelf !== 'extras';
+    setTab('item');
+    setLookId(null);
+    setChosen((old) => [...old.filter((item) => item !== id && !(single && shelfOf(item) === shelf)), id].slice(-MOST_ITEMS));
+  }
+
   async function tryOn() {
     const clothes = chosen.map((id) => items.find((item) => item.id === id)).filter((item): item is Picture => Boolean(item));
     if (busy || !me || !clothes.length) return;
     setProblem(null);
     setBusy(true);
     setClosed(true);
-    setEdit(false);
     const request = new AbortController();
     requestRef.current = request;
     const curtain = new Promise((resolve) => setTimeout(resolve, CURTAIN_MS));
@@ -153,7 +215,7 @@ export function FittingRoom() {
       const response = await fetch('/api/christmas/closet', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ photo: await toDataUrl(me.image), clothes: await Promise.all(clothes.map(({ image }) => toDataUrl(image))) }),
+        body: JSON.stringify({ photo: await toDataUrl(me.image), clothes: await Promise.all(clothes.map(({ image }) => toDataUrl(image))), names: clothes.map(({ title }) => title ?? '') }),
         signal: request.signal,
       });
       if (!response.ok) {
@@ -198,7 +260,7 @@ export function FittingRoom() {
   const list = tab === 'item' ? items : looks;
   const hint = problem ?? (busy ? 'The AI makes your look. Wait about a minute.'
     : !me ? 'Your photos stay here until you try clothes on. The AI service does not train on them.'
-      : !items.length ? 'Add screenshots of clothes from any shop.'
+      : !items.length ? 'Add screenshots of clothes, shoes or bags from any shop.'
         : look ? 'The AI can make mistakes with size and fit.'
           : chosen.length ? `Choose up to ${MOST_ITEMS} items to wear together.` : 'Choose an item.');
 
@@ -227,27 +289,27 @@ export function FittingRoom() {
             <canvas ref={curtainRefs[1]} className={styles.right} />
           </div>
           <div className={styles.frame} aria-hidden="true" />
+          {me && !busy && (
+            <div className={styles.tools}>
+              {look ? (
+                <>
+                  <button type="button" aria-pressed={before} onClick={() => setBefore(!before)}>{before ? 'After' : 'Before'}</button>
+                  <button type="button" onClick={() => void saveLook()}><DownloadSimple aria-hidden="true" />Save</button>
+                  <button type="button" onClick={() => setLookId(null)}>Take it off</button>
+                </>
+              ) : (
+                <label>Change my photo<input type="file" accept="image/*" onChange={(event) => void changeMe(event)} /></label>
+              )}
+            </div>
+          )}
         </div>
-        {me && !busy && (
-          <div className={styles.tools}>
-            {look ? (
-              <>
-                <button type="button" aria-pressed={before} onClick={() => setBefore(!before)}>{before ? 'After' : 'Before'}</button>
-                <button type="button" onClick={() => void saveLook()}><DownloadSimple aria-hidden="true" />Save</button>
-                <button type="button" onClick={() => setLookId(null)}>Take it off</button>
-              </>
-            ) : (
-              <label>Change my photo<input type="file" accept="image/*" onChange={(event) => void changeMe(event)} /></label>
-            )}
-          </div>
-        )}
       </div>
 
       <section className={styles.rack} aria-label="Clothes and looks">
         <div className={styles.tabs}>
-          <button type="button" aria-pressed={tab === 'item'} onClick={() => { setTab('item'); setEdit(false); }}>Clothes</button>
-          <button type="button" aria-pressed={tab === 'look'} onClick={() => { setTab('look'); setEdit(false); }}>My looks{looks.length ? ` (${looks.length})` : ''}</button>
-          {list.length > 0 && <button type="button" className={styles.edit} onClick={() => setEdit(!edit)}>{edit ? 'Done' : 'Edit'}</button>}
+          <button type="button" aria-pressed={tab === 'item'} onClick={() => { setTab('item'); }}>Clothes</button>
+          <button type="button" aria-pressed={tab === 'look'} onClick={() => { setTab('look'); }}>My looks{looks.length ? ` (${looks.length})` : ''}</button>
+          <button type="button" className={styles.door} disabled={busy} onClick={() => { setProblem(null); setInCloset(true); }}><CoatHanger aria-hidden="true" />Closet</button>
         </div>
         <ul data-lenis-prevent>
           {tab === 'item' && (
@@ -259,25 +321,24 @@ export function FittingRoom() {
               </label>
             </li>
           )}
-          {list.map(({ id }, i) => {
+          {list.map(({ id, title }, i) => {
             const on = tab === 'item' ? chosen.includes(id) : id === lookId;
-            const name = tab === 'item' ? `item ${items.length - i}` : `look ${looks.length - i}`;
+            const name = title || (tab === 'item' ? `item ${items.length - i}` : `look ${looks.length - i}`);
             return (
               <li key={id} data-on={on}>
                 <button
                   type="button"
                   className={styles.hanger}
                   aria-pressed={on}
-                  aria-label={edit ? `Remove ${name}` : `Choose ${name}`}
+                  aria-label={`Choose ${name}`}
                   disabled={busy}
                   onClick={() => {
-                    if (edit) remove(id);
-                    else if (tab === 'look') { setLookId(id); setBefore(false); }
+                    if (tab === 'look') { setLookId(id); setBefore(false); }
                     else setChosen((old) => (old.includes(id) ? old.filter((item) => item !== id) : [...old, id].slice(-MOST_ITEMS)));
                   }}
                 >
                   <img src={addressOf(id)?.image} alt="" />
-                  {(edit || on) && <span aria-hidden="true">{edit ? <X weight="bold" /> : <Check weight="bold" />}</span>}
+                  {on && <span aria-hidden="true"><Check weight="bold" /></span>}
                 </button>
               </li>
             );
@@ -289,6 +350,25 @@ export function FittingRoom() {
           {busy ? 'Getting dressed' : chosen.length > 1 ? `Try on ${chosen.length} items` : 'Try it on'}
         </button>
       </section>
+
+      {inCloset && (
+        <Closet
+          items={items}
+          looks={looks}
+          chosen={chosen}
+          addressOf={(id) => addressOf(id)?.image}
+          message={problem}
+          waiting={waiting}
+          reading={reading}
+          onClose={() => { setInCloset(false); setProblem(null); }}
+          onFiles={(files, shelf) => void addItems(files, shelf)}
+          onLink={addLink}
+          onWear={wear}
+          onLook={(id) => { setTab('look'); setLookId(id); setBefore(false); }}
+          onMove={move}
+          onRemove={remove}
+        />
+      )}
     </div>
   );
 }

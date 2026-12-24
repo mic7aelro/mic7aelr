@@ -67,6 +67,8 @@ export interface DecisionRequest {
   stage: string;
   state: unknown;
   questions: Record<string, Question>;
+  /** JPEG pictures in base64. The state or a question shows a picture where its key stands. */
+  images?: Record<string, string>;
 }
 
 export type Answer =

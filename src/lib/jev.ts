@@ -40,12 +40,16 @@ const wait = (milliseconds: number) => new Promise((resolve) => setTimeout(resol
 
 export function createJevDecider(apiKey: string): Decider {
   return async (request: DecisionRequest) => {
+    const { state, questions, images = {} } = request;
+    const assets = Object.fromEntries(Object.entries(images).map(([key, data_base64]) => [key, { type: 'image', format: 'jpg', data_base64 }]));
+    const hasImages = Object.keys(assets).length > 0;
     let response: Response | undefined;
     for (let attempt = 0; attempt <= RETRIES; attempt += 1) {
       response = await fetch(ENDPOINT, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: MODEL, state: request.state, questions: request.questions }),
+        // Jev reads pictures only with this header.
+        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', ...(hasImages && { 'TypeSafe-Danger-Zone-Images': 'true' }) },
+        body: JSON.stringify({ model: MODEL, state, questions, ...(hasImages && { assets }) }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       // Retry a rate limit or a server error. Wait longer each time.
