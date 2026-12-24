@@ -58,7 +58,7 @@ TYPESAFE_API_KEY=
 ```
 
 - `PONDER_PASSWORD` is the shared password. Without it, Ponder stays locked. Changing the password ends every session.
-- `TYPESAFE_API_KEY` is the Jev key. Without it, the games still open, but Jev is unavailable.
+- `TYPESAFE_API_KEY` is the Jev key. Without it, the games still open, but Jev is unavailable. The Christmas closet also uses this key.
 
 The password route allows 10 tries each 10 minutes for each address.
 
@@ -125,6 +125,10 @@ The `/christmas/phone` route is a pretend phone. A child calls a friend from the
 The `/christmas/fitting-room` route is a fitting room for Marla. She adds a photo and screenshots of clothes, and an AI model makes a picture of her in the clothes.
 
 - The photos, the clothes and the looks stay in the browser. The server sends them to the AI Gateway of Vercel for one look and does not keep them. Each request asks for a company that does not train on the pictures.
+- The closet stores looks and pieces on shelves in the same browser. A piece can come from a screenshot or from a shop link.
+- `src/app/api/christmas/closet/link/route.ts` reads a shop link. It loads the page and up to six photos, then Jev chooses the best photo and the shelf. Without `TYPESAFE_API_KEY`, the first photo is the choice. The server sends only shop photos to Jev, never a photo of Marla.
+- Many shops, for example Zara, refuse to share a page with a server. The closet then keeps the link and asks for a screenshot.
+- `src/lib/public-fetch.ts` connects only to public servers.
 - `src/lib/closet.ts` holds the instructions for the model. `src/app/api/christmas/closet/route.ts` holds the models and the daily limit.
 - The project needs no AI key, because Vercel gives each request a token. The free credit of the AI Gateway starts after you add a credit card in the Vercel dashboard. When the free credit ends, the fitting room shows a message.
 

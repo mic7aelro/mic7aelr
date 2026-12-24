@@ -48,6 +48,18 @@ describe('createJevDecider', () => {
     expect(answers?.quality).toMatchObject({ type: 'score', score: 3.2 });
   });
 
+  it('sends pictures with the picture header', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ answers: {} }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await createJevDecider('test-key')({ ...request, images: { 'photo-1': 'AAAA' } });
+    await createJevDecider('test-key')(request);
+    const calls = (fetchMock.mock.calls as unknown as [string, RequestInit][]).map(([, init]) => ({ headers: init.headers as Record<string, string>, body: JSON.parse(init.body as string) as Record<string, unknown> }));
+    expect(calls[0].headers['TypeSafe-Danger-Zone-Images']).toBe('true');
+    expect(calls[0].body.assets).toEqual({ 'photo-1': { type: 'image', format: 'jpg', data_base64: 'AAAA' } });
+    expect(calls[1].headers).not.toHaveProperty('TypeSafe-Danger-Zone-Images');
+    expect(calls[1].body).not.toHaveProperty('assets');
+  });
+
   it('throws a message without the key when the API rejects the request', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('no', { status: 401 })));
     await expect(createJevDecider('secret-value')(request)).rejects.toThrow(/status 401/);

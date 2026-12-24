@@ -5,7 +5,8 @@ const picture = 'data:image/jpeg;base64,/9j/4AAQ';
 
 describe('fitting room request', () => {
   it('reads a photo and clothes', () => {
-    expect(readTryOn({ photo: picture, clothes: [picture] })).toEqual({ photo: picture, clothes: [picture] });
+    expect(readTryOn({ photo: picture, clothes: [picture] })).toEqual({ photo: picture, clothes: [picture], names: [''] });
+    expect(readTryOn({ photo: picture, clothes: [picture, picture], names: ['Silk "shirt"\n{x}', 7] })?.names).toEqual(['Silk shirt x', '']);
   });
   it('refuses bad requests', () => {
     const large = `data:image/jpeg;base64,${'A'.repeat(LARGEST_PICTURE)}`;
@@ -15,7 +16,8 @@ describe('fitting room request', () => {
     }
   });
   it('counts the pictures in the instructions', () => {
-    expect(tryOnPrompt(1)).toContain('Image 2 is a shop picture of one item');
-    expect(tryOnPrompt(3)).toContain('Images 2 to 4 are shop pictures of 3 items');
+    expect(tryOnPrompt([''])).toContain('Image 2 is a shop picture of one item');
+    expect(tryOnPrompt(['', 'Silk shirt', ''])).toContain('Images 2 to 4 are shop pictures of 3 items');
+    expect(tryOnPrompt(['', 'Silk shirt'])).toContain('The item in image 3 is: Silk shirt. Take only this item from image 3.');
   });
 });

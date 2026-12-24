@@ -1,3 +1,5 @@
+import type { Shelf } from '@/lib/shop-link';
+
 /** Keeps the photo, the clothes and the looks of Marla in this browser. The server does not keep them. */
 
 export interface Picture {
@@ -7,7 +9,16 @@ export interface Picture {
   image: Blob;
   /** For a look: the photo without the new clothes */
   before?: Blob;
+  /** For an item: its shelf in the closet. A new item has no shelf. */
+  shelf?: Shelf;
+  title?: string;
+  shop?: string;
+  /** The page of the item in its shop */
+  link?: string;
 }
+
+/** Ask the browser to keep the closet when the phone needs space. */
+export const holdCloset = () => navigator.storage?.persist?.().catch(() => false);
 
 const open = () => new Promise<IDBDatabase>((resolve, reject) => {
   const request = indexedDB.open('fitting-room', 1);

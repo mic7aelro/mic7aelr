@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { readTryOn, tryOnPrompt } from '@/lib/closet';
-import { getChristmasDatabase, isChristmasConfigured } from '@/lib/mongodb';
+import { takeOne } from '@/lib/closet-days';
+import { isChristmasConfigured } from '@/lib/mongodb';
 import { clientAddress, createRateLimiter } from '@/lib/rate-limit';
 import { readJsonBody } from '@/lib/read-json-body';
 
@@ -17,13 +18,6 @@ const problem = (error: string, status: number) => NextResponse.json({ error }, 
 
 /** Vercel gives each request a short-lived token for the AI Gateway, so the project needs no key. */
 const getToken = (request: Request) => request.headers.get('x-vercel-oidc-token') || process.env.VERCEL_OIDC_TOKEN || '';
-
-/** Count one look. The value is false when the day has no looks left. */
-async function takeLook() {
-  const days = (await getChristmasDatabase()).collection<{ _id: string; looks: number }>('christmas_closet_days');
-  const day = await days.findOneAndUpdate({ _id: new Date().toISOString().slice(0, 10) }, { $inc: { looks: 1 } }, { upsert: true, returnDocument: 'after' });
-  return (day?.looks ?? 1) <= LOOKS_PER_DAY;
-}
 
 async function makeLook(token: string, model: string, prompt: string, pictures: string[], signal: AbortSignal) {
   const response = await fetch(`${process.env.AI_GATEWAY_URL ?? 'https://ai-gateway.vercel.sh/v1'}/images/edits`, {
@@ -53,13 +47,13 @@ export async function POST(request: Request) {
   if (!pictures) return problem('Add a photo and one to three items.', 400);
 
   try {
-    if (!(await takeLook())) return problem('The fitting room is closed for today. Come back tomorrow.', 429);
+    if (!(await takeOne('looks', LOOKS_PER_DAY))) return problem('The fitting room is closed for today. Come back tomorrow.', 429);
   } catch {
     return problem('The fitting room did not open. Try again in a minute.', 503);
   }
 
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(170_000)]);
-  const prompt = tryOnPrompt(pictures.clothes.length);
+  const prompt = tryOnPrompt(pictures.names);
   for (const model of MODELS) {
     try {
       const { status, type, image } = await makeLook(token, model, prompt, [pictures.photo, ...pictures.clothes], signal);
