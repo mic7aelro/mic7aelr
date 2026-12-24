@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  CaretLeft, CaretRight, DeviceRotate, LockSimple, MusicNotes, Pause, Play, Star, Stop,
+  CaretLeft, CaretRight, DeviceRotate, LockSimple, MusicNotes, Pause, Star,
 } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
 import { FLIGHT_MESSAGES } from '@/data/christmas';
@@ -9,6 +9,7 @@ import { CAMPAIGNS, LEVELS_PER_SECTOR, LEVEL_COUNT, createLevel, goalText, type 
 import {
   MAX_RANK, SHIPS, UPGRADES, buyUpgrade, campaignOf, finishLevel, newSave, parseSave, upgradeCost, type FlightSave,
 } from '@/lib/flight/save';
+import { songsForMenu, songsForMission, type Song } from '@/lib/flight/playlist';
 import { createFlight, flightResult, stepFlight, type FlightResult, type FlightState } from '@/lib/flight/sim';
 import { createTiltFilter, findTurn, poseFromGravity, readGravity, steerFromPose, type Gravity, type TiltPose } from '@/lib/flight/tilt';
 import { useBrowserColor } from '../useBrowserColor';
@@ -84,8 +85,14 @@ export function FlightDeck() {
   const [notice, setNotice] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [canLock, setCanLock] = useState(false);
-  const music = useMusic();
   const campaign: CampaignId = campaignOf(save.ship);
+  const inMission = screen === 'count' || screen === 'flying' || screen === 'paused';
+  const { sector } = createLevel(campaign, mission);
+  const chooseSongs = useCallback(
+    (all: Song[]) => (inMission ? songsForMission(all, save.ship, sector) : songsForMenu(all)),
+    [inMission, save.ship, sector],
+  );
+  const music = useMusic(chooseSongs, save.music);
   const nextMission = save.unlocked[campaign];
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -215,6 +222,7 @@ export function FlightDeck() {
         hudWait -= dt;
         if (hudWait <= 0) {
           hudWait = 0.1;
+          if (state.status === 'flying') sound?.setEngine(0.7, Math.min(1, Math.hypot(state.player.vx, state.player.vy) / 14));
           const next = readHud(state);
           setHud((old) => (sameHud(old, next) ? old : next));
         }
@@ -349,8 +357,8 @@ export function FlightDeck() {
     soundRef.current ??= createSound();
     soundRef.current.resume();
     soundRef.current.setOn(saveRef.current.sound);
+    soundRef.current.setShip(saveRef.current.ship);
     const level = createLevel(campaign, number);
-    music.playForMission(level.campaign, level.sector);
     const tilt = saveRef.current.steering === 'tilt' ? allowTilt() : Promise.resolve(true);
     if (rootRef.current) void lockScreen(rootRef.current);
     const allowed = await tilt;
@@ -528,8 +536,16 @@ export function FlightDeck() {
               options={[['on', 'On'], ['off', 'Off']]}
               onChange={(value) => { store({ ...save, sound: value === 'on' }); soundRef.current?.setOn(value === 'on'); }}
             />
+            {music.status === 'open' && (
+              <Choice
+                label="Music"
+                value={save.music ? 'on' : 'off'}
+                options={[['on', 'On'], ['off', 'Off']]}
+                onChange={(value) => store({ ...save, music: value === 'on' })}
+              />
+            )}
           </div>
-          <MusicPanel music={music} />
+          {music.status === 'locked' && <MusicPasscode unlock={music.unlock} />}
         </Panel>
       )}
 
@@ -636,44 +652,30 @@ function Choice<T extends string>({ label, value, options, onChange }: {
   );
 }
 
-function MusicPanel({ music }: { music: ReturnType<typeof useMusic> }) {
+function MusicPasscode({ unlock }: { unlock: ReturnType<typeof useMusic>['unlock'] }) {
   const [passcode, setPasscode] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  if (music.status === 'none') return null;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || !passcode.trim()) return;
     setBusy(true);
-    setProblem(await music.unlock(passcode));
+    setProblem(await unlock(passcode));
     setBusy(false);
   }
 
   return (
     <section className={styles.music}>
       <h3><MusicNotes aria-hidden="true" /> Music</h3>
-      {music.status === 'locked' ? (
-        <form onSubmit={(event) => void submit(event)}>
-          <label htmlFor="music-passcode">Passcode from Michael</label>
-          <div>
-            <input id="music-passcode" value={passcode} onChange={(event) => setPasscode(event.target.value)} autoComplete="off" autoCapitalize="none" aria-describedby={problem ? 'music-problem' : undefined} />
-            <button type="submit" className={styles.buy} disabled={busy}>Open</button>
-          </div>
-          {problem && <p id="music-problem" role="alert">{problem}</p>}
-        </form>
-      ) : music.songs.length ? (
-        <ul>
-          {music.songs.map(({ id, title }) => (
-            <li key={id}>
-              <button type="button" aria-pressed={music.playing === id} onClick={() => (music.playing === id ? music.stop() : music.play(id))}>
-                {music.playing === id ? <Stop weight="fill" aria-hidden="true" /> : <Play weight="fill" aria-hidden="true" />}
-                {title}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : <p>No songs yet.</p>}
+      <form onSubmit={(event) => void submit(event)}>
+        <label htmlFor="music-passcode">Passcode from Michael</label>
+        <div>
+          <input id="music-passcode" value={passcode} onChange={(event) => setPasscode(event.target.value)} autoComplete="off" autoCapitalize="none" aria-describedby={problem ? 'music-problem' : undefined} />
+          <button type="submit" className={styles.buy} disabled={busy}>Open</button>
+        </div>
+        {problem && <p id="music-problem" role="alert">{problem}</p>}
+      </form>
     </section>
   );
 }

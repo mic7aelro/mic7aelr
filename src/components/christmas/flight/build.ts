@@ -192,9 +192,17 @@ function getPanelImages(): PanelImages {
   return panelImages;
 }
 
+const plainPaints = new Map<string, THREE.MeshStandardMaterial>();
+
 /** Painted metal with panel lines. */
-export function paint(color: string, options: THREE.MeshStandardMaterialParameters & { panels?: number; soot?: number } = {}) {
+export function paint(color: string, options: THREE.MeshStandardMaterialParameters & { panels?: number; soot?: number } = {}): THREE.MeshStandardMaterial {
   const { panels = 0.42, soot = 0, ...rest } = options;
+  // Small parts share one plain paint, so the phone draws them together.
+  if (panels === 0 && !soot && !Object.keys(rest).length) {
+    const known = plainPaints.get(color) ?? new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0.1, envMapIntensity: 0.7 });
+    plainPaints.set(color, known);
+    return known;
+  }
   // Military paint is matte.
   const material = new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0.1, envMapIntensity: 0.7, ...rest });
   if (panels) {

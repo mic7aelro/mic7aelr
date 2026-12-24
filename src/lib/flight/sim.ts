@@ -292,8 +292,14 @@ export function stepFlight(state: FlightState, input: FlightInput, dt: number) {
   if (level.goal === 'fight' || level.goal === 'boss') {
     if (state.score >= level.target) state.status = 'won';
     else if (state.nextSpawn >= level.spawns.length && !state.entities.some(({ kind }) => isEnemy(kind))) state.status = 'lost';
+  } else if (level.goal === 'rings') {
+    // The mission ends when the pilot has enough rings, or when too few rings are left.
+    const isRing = ({ kind }: { kind: string }) => kind === 'ring';
+    const left = level.spawns.slice(state.nextSpawn).filter(isRing).length + state.entities.filter(isRing).length;
+    if (state.score >= level.target) state.status = 'won';
+    else if (state.score + left < level.target) state.status = 'lost';
   } else if (state.time >= level.duration) {
-    state.status = state.score >= level.target ? 'won' : 'lost';
+    state.status = 'won';
   }
 }
 

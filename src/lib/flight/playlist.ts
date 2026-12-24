@@ -3,15 +3,22 @@ export interface Song {
   title: string;
 }
 
-const isJetSong = ({ title }: Song) => /danger|mighty|top.?gun|anthem/i.test(title);
-const isAsteroidSong = ({ title }: Song) => /asteroid/i.test(title);
-const isMarch = ({ title }: Song) => /imperial/i.test(title);
+/** The first song of each ship, then the other song of its campaign. */
+const SHIP_SONGS: Record<string, RegExp[]> = {
+  f16: [/danger/i, /mighty/i],
+  f14: [/mighty/i, /danger/i],
+  awing: [/asteroid/i, /imperial/i],
+  tie: [/imperial/i, /asteroid/i],
+};
+const SECTOR_SONGS: Record<string, RegExp[]> = { asteroids: [/asteroid/i], deathstar: [/imperial/i] };
 
-/** Choose the songs for a mission. The songs repeat in this order until the mission ends. */
-export function songsForMission(all: Song[], campaign: string, sector: string): Song[] {
-  const wanted = campaign === 'jets' ? all.filter(isJetSong)
-    : sector === 'asteroids' ? all.filter(isAsteroidSong)
-      : sector === 'deathstar' ? all.filter(isMarch)
-        : all.filter((song) => !isJetSong(song));
-  return wanted.length ? wanted : all;
+const pick = (all: Song[], titles: RegExp[] = []) => titles.flatMap((title) => all.find((song) => title.test(song.title)) ?? []);
+
+/** The only music outside a mission. */
+export const songsForMenu = (all: Song[]): Song[] => pick(all, [/throne/i]);
+
+/** The songs of a mission. They repeat in this order until the mission ends. */
+export function songsForMission(all: Song[], ship: string, sector: string): Song[] {
+  const own = pick(all, SECTOR_SONGS[sector]);
+  return own.length ? own : pick(all, SHIP_SONGS[ship]);
 }
