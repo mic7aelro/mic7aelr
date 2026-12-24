@@ -28,7 +28,14 @@ export function readTryOn(body: Record<string, unknown> | null): TryOn | null {
   return { photo: body.photo, clothes, names: clothes.map((_, i) => cleanName(names[i])) };
 }
 
-/** The instructions for the image model */
+/**
+ * The instructions for the image model.
+ *
+ * Marla looks at these pictures of herself, so a look must show her real body. Test each change of these words before you ship it.
+ * On 2026-12-24, a curvy test person tried a tight dress from a slim shop model. With these words, the width of the body stayed
+ * between 98% and 102% in four looks. Two versions with more rules about the body were worse: one made the body 1% to 3% narrower,
+ * and one made the arms and the body longer in one of five looks.
+ */
 export function tryOnPrompt(names: string[]) {
   const count = names.length;
   const known = names.flatMap((name, i) => (name ? [`The item in image ${i + 2} is: ${name}. Take only this item from image ${i + 2}.`] : []));
