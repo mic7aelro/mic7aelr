@@ -104,6 +104,13 @@
   line-height: 1.07;
 }
 
+/* Longer words need smaller type, so they stay above the globe. */
+.words [data-long='true'] blockquote {
+  max-width: 25ch;
+  font-size: clamp(1.5rem, min(7.6vw, 4.1svh), 3.5rem);
+  line-height: 1.12;
+}
+
 .words blockquote span {
   display: inline-block;
   white-space: pre;
@@ -260,6 +267,10 @@
 
   .words blockquote {
     font-size: clamp(1.9rem, min(4.6vw, 11svh), 4.6rem);
+  }
+
+  .words [data-long='true'] blockquote {
+    font-size: clamp(1.6rem, min(3.7vw, 8.6svh), 3.7rem);
   }
 
   .words h1 {

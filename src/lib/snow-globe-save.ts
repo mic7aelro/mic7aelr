@@ -24,9 +24,9 @@ export function readGlobe(text: string | null): GlobeSave {
   return { kept: idsOf(data.kept), seen: idsOf(data.seen), sound: data.sound !== false };
 }
 
-/** Choose words that she did not see. `random` gives a number from 0 to 1. */
+/** The first words are always about Christmas. After that, choose words that she did not see. `random` gives a number from 0 to 1. */
 export function nextAffirmation(save: GlobeSave, random: () => number): { next: Affirmation; save: GlobeSave } {
-  let left = AFFIRMATIONS.filter(({ id }) => !save.seen.includes(id));
+  let left = save.seen.length ? AFFIRMATIONS.filter(({ id }) => !save.seen.includes(id)) : AFFIRMATIONS.slice(0, 1);
   let seen = save.seen;
   if (!left.length) {
     // All words were out. Start again, but not with the last one.
