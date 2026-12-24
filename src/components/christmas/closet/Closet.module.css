@@ -362,6 +362,15 @@
   color: #2a1606;
 }
 
+.closet .example {
+  min-height: 2.75rem;
+  padding-inline: var(--edge);
+  border: 0;
+  background: transparent;
+  color: var(--brass);
+  cursor: pointer;
+}
+
 .note {
   padding: 1.6rem var(--edge) 0;
   color: #d9c4bf;

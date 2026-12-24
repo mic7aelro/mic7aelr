@@ -1,0 +1,87 @@
+/* Two photos in one mirror. `--at` is the place of the line. */
+.compare {
+  --at: 100%;
+
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: ew-resize;
+  outline: none;
+  /* The finger can still move the page up and down. */
+  touch-action: pan-y;
+  container-type: size;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.old {
+  clip-path: inset(0 calc(100% - var(--at)) 0 0);
+}
+
+.line {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: var(--at);
+  width: 3px;
+  margin-left: -1.5px;
+  background: linear-gradient(#fff0c4, #e2b765 50%, #fff0c4);
+  box-shadow: 0 0 12px rgb(0 0 0 / 0.55);
+}
+
+.line i {
+  position: absolute;
+  top: 62%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 2.7rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(#f3d18b, #d5a248);
+  box-shadow: 0 3px 12px rgb(0 0 0 / 0.5);
+  color: #2a1606;
+  font-size: 1.3rem;
+  translate: -50% -50%;
+}
+
+.compare:focus-visible .line i {
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* Each name stays on its own photo and goes away with it. */
+.oldName,
+.newName {
+  position: absolute;
+  top: 34%;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  background: rgb(29 14 20 / 0.78);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.oldName {
+  right: calc(100% - var(--at) + 0.9rem);
+}
+
+.newName {
+  left: calc(var(--at) + 0.9rem);
+}
+
+/* A small mirror has no space for the names. */
+@container (max-width: 13rem) {
+  .oldName,
+  .newName {
+    display: none;
+  }
+
+  .line i {
+    top: 45%;
+    width: 2rem;
+    font-size: 1rem;
+  }
+}

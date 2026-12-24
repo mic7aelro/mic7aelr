@@ -40,6 +40,7 @@ const FLIGHT_DECK = { title: 'Your own flight deck', link: { href: '/christmas/f
 export const CHRISTMAS_PRESENTS: ChristmasPresent[] = [
   {
     id: 'marla', label: 'Marla', greeting: 'Merry Christmas, Marla', pattern: 'hearts', seed: 29, gift: FITTING_ROOM,
+    second: { pattern: 'plaid', seed: 57, gift: VERSE_JAR },
     names: ['1rnsfcqt3ne', '1zu313i42rs'],
   },
   {
