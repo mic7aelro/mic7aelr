@@ -70,6 +70,28 @@ export function createStadium(canvas: HTMLCanvasElement) {
     ctx.fillStyle = '#0c3626';
     ctx.fillRect(0, field - 6, width, 7);
 
+    // A camera looks at the field, so the stands are a little out of focus. A small copy makes them soft.
+    const soft = document.createElement('canvas');
+    soft.width = Math.max(1, Math.round(width * 0.62));
+    soft.height = Math.max(1, Math.round(field * 0.62));
+    const blur = soft.getContext('2d');
+    if (blur) {
+      blur.imageSmoothingQuality = 'high';
+      blur.drawImage(base, 0, 0, canvas.width, field * scale, 0, 0, soft.width, soft.height);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.globalAlpha = 0.72;
+      ctx.drawImage(soft, 0, 0, width, field);
+      ctx.drawImage(soft, 0.8, 0.8, width, field);
+      ctx.globalAlpha = 1;
+    }
+    // Light from the towers makes the middle of the stands bright and leaves the corners dark.
+    const wash = ctx.createRadialGradient(middle, height * 0.16, 0, middle, height * 0.2, Math.max(width, height) * 0.62);
+    wash.addColorStop(0, 'rgba(206, 255, 230, 0.2)');
+    wash.addColorStop(0.45, 'rgba(120, 214, 170, 0.05)');
+    wash.addColorStop(1, 'rgba(2, 9, 7, 0.55)');
+    ctx.fillStyle = wash;
+    ctx.fillRect(0, 0, width, field);
+
     // The field comes toward the viewer.
     const near = height + 40;
     const deep = (at: number) => field + (near - field) * at ** 1.75;
@@ -114,6 +136,30 @@ export function createStadium(canvas: HTMLCanvasElement) {
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, width, height * 0.5);
       ctx.restore();
+      // A beam goes through the damp air to the field.
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const beam = ctx.createLinearGradient(x, y, middle, field * 1.25);
+      beam.addColorStop(0, 'rgba(222, 255, 238, 0.032)');
+      beam.addColorStop(0.5, 'rgba(190, 240, 214, 0.009)');
+      beam.addColorStop(1, 'rgba(190, 240, 214, 0)');
+      ctx.fillStyle = beam;
+      const away = (middle - x) * 0.55;
+      // Many thin layers give the beam a soft side.
+      for (let layer = 1; layer <= 9; layer += 1) {
+        const wide = width * 0.05 * layer;
+        ctx.beginPath();
+        ctx.moveTo(x - 6 - layer * 1.6, y);
+        ctx.lineTo(x + 6 + layer * 1.6, y);
+        ctx.lineTo(x + away + wide, field * 1.3);
+        ctx.lineTo(x + away - wide, field * 1.3);
+        ctx.fill();
+      }
+      ctx.restore();
+      ctx.fillStyle = '#0a1f17';
+      ctx.beginPath();
+      ctx.roundRect(x - 18.5, y - 11.5, 37, 23, 2);
+      ctx.fill();
       for (let row = 0; row < 3; row += 1) for (let n = -2; n <= 2; n += 1) {
         ctx.fillStyle = '#f8fffb';
         ctx.beginPath();

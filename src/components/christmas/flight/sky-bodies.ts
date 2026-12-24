@@ -99,14 +99,14 @@ const sunFragment = /* glsl */ `
     float cells = layers(p * 2.6 + layers(p + 3.1) * 1.4);
     float spots = smoothstep(0.66, 0.74, layers(vSurface * 2.7 + 9.0));
     // The middle is almost white. The color shows near the edge.
-    vec3 edge = uColor * vec3(1.06, 0.9, 0.72);
-    vec3 middle = mix(uColor, vec3(1.0), 0.8) * 1.12;
+    vec3 edge = mix(uColor, vec3(1.0, 0.93, 0.78), 0.4) * vec3(1.05, 0.99, 0.9);
+    vec3 middle = mix(uColor * vec3(1.0, 0.92, 0.7), vec3(1.0, 0.95, 0.8), 0.55) * 1.1;
     vec3 color = mix(edge, middle, smoothstep(0.0, 0.85, facing));
     color *= 1.0 + (cells - 0.47) * 0.2 * (1.2 - facing);
     color *= 1.0 - spots * 0.05;
     // The thick air near the ground makes the lower part more red.
     color *= mix(vec3(1.0, 0.88, 0.7), vec3(1.0), smoothstep(-1.0, 0.35, normalize(vNormalWorld).y));
-    gl_FragColor = vec4(color, smoothstep(0.0, 0.32, facing) * uFade);
+    gl_FragColor = vec4(color, smoothstep(0.0, 0.5, facing) * uFade);
     #include <colorspace_fragment>
   }`;
 
@@ -241,8 +241,11 @@ export function createBody({ size, kind, color, second = color, ring }: BodyLook
 
   if (kind === 'sun') {
     // The bright air around the sun: a small strong light and a wide soft light
+    // The air takes away green and blue, so the light around the sun is more orange than the sun.
     const warm = new THREE.Color(color).lerp(haze, 0.35);
-    for (const [scale, opacity, tint] of [[2.9, 0.3, new THREE.Color(color)], [7, 0.13, warm], [20, 0.12, warm]] as const) {
+    warm.g *= 0.8;
+    warm.b *= 0.55;
+    for (const [scale, opacity, tint] of [[2.7, 0.34, warm], [7, 0.13, warm], [20, 0.12, warm]] as const) {
       const mat = new THREE.SpriteMaterial({ map: glowTexture(), color: tint, opacity, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false });
       const glow = new THREE.Sprite(mat);
       glow.scale.setScalar(size * scale);

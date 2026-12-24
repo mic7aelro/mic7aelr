@@ -200,26 +200,63 @@ export function returnChosenNote(jar: JarState) {
 
 type Context = CanvasRenderingContext2D;
 
+/** The fold and the soft lines of writing on a note. All notes copy this picture, so the jar moves fast. */
+const sprites = new Map<string, HTMLCanvasElement>();
+const SPRITE = 7;
+
+function noteSprite([light, dark]: string[]) {
+  const key = light + dark;
+  const old = sprites.get(key);
+  if (old) return old;
+  const canvas = document.createElement('canvas');
+  canvas.width = 52 * SPRITE;
+  canvas.height = 36 * SPRITE;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+  ctx.scale(SPRITE, SPRITE);
+  ctx.translate(26, 17);
+  const left = new Path2D('M-19 -9 Q-9 -8.6 1 -6 L1 11 Q-9 8.8 -19 8 Z');
+  const right = new Path2D('M1 -6 Q10 -9.2 19 -10 L19 7 Q10 8 1 11 Z');
+  ctx.save();
+  ctx.shadowColor = 'rgba(4, 16, 12, 0.6)';
+  ctx.shadowBlur = 3.4 * SPRITE;
+  ctx.shadowOffsetY = 1.5 * SPRITE;
+  ctx.fillStyle = dark;
+  ctx.fill(left);
+  ctx.fill(right);
+  ctx.restore();
+  const chosen = light === CHOSEN_COLORS[0];
+  const front = ctx.createLinearGradient(-19, -6, 1, 5);
+  front.addColorStop(0, light);
+  front.addColorStop(0.75, light);
+  front.addColorStop(1, dark);
+  ctx.fillStyle = front;
+  ctx.fill(left);
+  const back = ctx.createLinearGradient(1, 0, 19, -4);
+  back.addColorStop(0, chosen ? '#74131f' : '#a5b7b0');
+  back.addColorStop(0.35, dark);
+  back.addColorStop(1, dark);
+  ctx.fillStyle = back;
+  ctx.fill(right);
+  // The paper has a thin bright edge.
+  ctx.strokeStyle = chosen ? 'rgba(255, 190, 198, 0.55)' : 'rgba(255, 255, 255, 0.85)';
+  ctx.lineWidth = 0.35;
+  ctx.stroke(left);
+  // The writing shines through the paper.
+  ctx.strokeStyle = chosen ? 'rgba(255, 220, 224, 0.2)' : 'rgba(40, 66, 58, 0.17)';
+  ctx.lineWidth = 0.8;
+  for (const y of [-4, -0.4, 3.2]) ctx.stroke(new Path2D(`M-16 ${y - 1} Q-9 ${y - 0.4} -3 ${y + 1.2}`));
+  sprites.set(key, canvas);
+  return canvas;
+}
+
 /** A strip of paper with one fold. The two halves catch the light in different ways. */
-export function drawNote(ctx: Context, x: number, y: number, angle: number, size: number, [light, dark]: string[]) {
+export function drawNote(ctx: Context, x: number, y: number, angle: number, size: number, colors: string[]) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
   ctx.scale(size, size);
-  ctx.fillStyle = light;
-  ctx.beginPath();
-  ctx.moveTo(-19, -9);
-  ctx.lineTo(1, -6);
-  ctx.lineTo(1, 11);
-  ctx.lineTo(-19, 8);
-  ctx.fill();
-  ctx.fillStyle = dark;
-  ctx.beginPath();
-  ctx.moveTo(1, -6);
-  ctx.lineTo(19, -10);
-  ctx.lineTo(19, 7);
-  ctx.lineTo(1, 11);
-  ctx.fill();
+  ctx.drawImage(noteSprite(colors), -26, -17, 52, 36);
   ctx.restore();
 }
 
@@ -269,17 +306,50 @@ export function drawScene(ctx: Context, jar: JarState, { view, pixelRatio, targe
   const scale = view.scale * pixelRatio;
   ctx.setTransform(scale, 0, 0, scale, (view.x + jar.offset) * pixelRatio, view.y * pixelRatio);
 
+  // The table under the jar: a dark contact shadow and the light that comes through the glass
+  ctx.save();
+  ctx.translate(0, FLOOR + 9);
+  ctx.scale(1, 0.11);
+  const pool = ctx.createRadialGradient(24, 60, 0, 24, 60, 215);
+  pool.addColorStop(0, `rgba(${glass}, 0.2)`);
+  pool.addColorStop(0.5, `rgba(${glass}, 0.06)`);
+  pool.addColorStop(1, `rgba(${glass}, 0)`);
+  ctx.fillStyle = pool;
+  ctx.fillRect(-230, -200, 480, 560);
+  const contact = ctx.createRadialGradient(0, 0, 40, 0, 0, 150);
+  contact.addColorStop(0, 'rgba(2, 9, 7, 0.85)');
+  contact.addColorStop(0.62, 'rgba(2, 9, 7, 0.5)');
+  contact.addColorStop(1, 'rgba(2, 9, 7, 0)');
+  ctx.fillStyle = contact;
+  ctx.fillRect(-160, -160, 320, 320);
+  ctx.restore();
+
   // Back of the glass. The sides are thicker than the middle, so they hold more light.
   ctx.save();
   traceGlass(ctx);
   ctx.closePath();
-  const body = ctx.createLinearGradient(-WALL, 0, WALL, 0);
-  for (const [stop, alpha] of [[0, 0.2], [0.12, 0.05], [0.5, 0.02], [0.86, 0.06], [1, 0.24]]) {
+  const body = ctx.createLinearGradient(-WALL - 5, 0, WALL + 5, 0);
+  for (const [stop, alpha] of [[0, 0.34], [0.025, 0.1], [0.05, 0.24], [0.13, 0.06], [0.5, 0.025], [0.86, 0.06], [0.95, 0.2], [0.975, 0.08], [1, 0.36]]) {
     body.addColorStop(stop, `rgba(${glass}, ${alpha})`);
   }
   ctx.fillStyle = body;
   ctx.fill();
+  ctx.clip();
+  // The floor of the jar is thick glass. It bends the light into bright curves.
+  const base = ctx.createLinearGradient(0, FLOOR - 26, 0, FLOOR + 6);
+  base.addColorStop(0, `rgba(${glass}, 0)`);
+  base.addColorStop(0.62, `rgba(${glass}, 0.1)`);
+  base.addColorStop(0.86, `rgba(${glass}, 0.34)`);
+  base.addColorStop(1, `rgba(${glass}, 0.12)`);
+  ctx.fillStyle = base;
+  ctx.fillRect(-WALL - 6, FLOOR - 26, WALL * 2 + 12, 34);
   ctx.restore();
+  // The back of the rim shows through the front.
+  ctx.strokeStyle = `rgba(${glass}, 0.3)`;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.ellipse(0, 1, NECK - 3, 7.6, 0, Math.PI, Math.PI * 2);
+  ctx.stroke();
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -310,33 +380,81 @@ export function drawScene(ctx: Context, jar: JarState, { view, pixelRatio, targe
 
   // Front of the glass
   ctx.save();
-  ctx.strokeStyle = `rgba(${glass}, 0.55)`;
-  ctx.lineWidth = 1.1;
   traceGlass(ctx);
+  ctx.save();
+  ctx.closePath();
+  ctx.clip();
+  // The glass makes the notes at its sides darker.
+  const depth = ctx.createLinearGradient(-WALL - 5, 0, WALL + 5, 0);
+  for (const [stop, alpha] of [[0, 0.62], [0.1, 0.2], [0.24, 0], [0.76, 0], [0.9, 0.22], [1, 0.66]]) depth.addColorStop(stop, `rgba(7, 24, 18, ${alpha})`);
+  ctx.fillStyle = depth;
+  ctx.fillRect(-WALL - 6, 20, WALL * 2 + 12, FLOOR);
+
+  // A window of the room shines on the left side. The round glass bends it.
+  const pane = (x: number, top: number, wide: number, tall: number, strength: number) => {
+    const light = ctx.createLinearGradient(x, top, x + wide, top + tall);
+    light.addColorStop(0, `rgba(255, 255, 255, ${strength})`);
+    light.addColorStop(0.55, `rgba(255, 255, 255, ${strength * 0.42})`);
+    light.addColorStop(1, `rgba(255, 255, 255, ${strength * 0.1})`);
+    ctx.fillStyle = light;
+    ctx.beginPath();
+    ctx.moveTo(x, top + 5);
+    ctx.quadraticCurveTo(x + wide * 0.5, top - 3, x + wide, top);
+    ctx.lineTo(x + wide * 0.97, top + tall);
+    ctx.quadraticCurveTo(x + wide * 0.45, top + tall + 5, x + 1, top + tall + 3);
+    ctx.closePath();
+    ctx.fill();
+  };
+  pane(-WALL + 9, 74, 10, 62, 0.46);
+  pane(-WALL + 9, 143, 10, 74, 0.32);
+  pane(-WALL + 22, 71, 17, 64, 0.26);
+  pane(-WALL + 22, 142, 17, 76, 0.17);
+  pane(WALL - 13, 88, 5, 146, 0.34);
+
+  // Warm light from the tree on the right
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [x, y, r, color] of [[62, 96, 9, '255, 196, 112'], [76, 126, 6, '255, 214, 150'], [54, 141, 5, '232, 84, 74'], [70, 158, 8, '255, 196, 112']] as const) {
+    const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
+    glow.addColorStop(0, `rgba(${color}, 0.24)`);
+    glow.addColorStop(0.8, `rgba(${color}, 0.16)`);
+    glow.addColorStop(1, `rgba(${color}, 0)`);
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  ctx.restore();
+
+  // The outer wall has a bright line, a dark line and a second bright line.
+  for (const [color, wide] of [[`rgba(${glass}, 0.2)`, 6.5], ['rgba(7, 24, 18, 0.5)', 3.2], [`rgba(${glass}, 0.78)`, 1.1]] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = wide;
+    traceGlass(ctx);
+    ctx.stroke();
+  }
+  // The thread for a lid, and the round lip
+  ctx.lineCap = 'round';
+  for (const [y, strength] of [[10, 0.34], [16.5, 0.26]]) {
+    ctx.strokeStyle = 'rgba(7, 24, 18, 0.42)';
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.ellipse(0, y + 1.6, NECK - 0.5, 9, 0, 0.1, Math.PI - 0.1);
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(${glass}, ${strength})`;
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    ctx.ellipse(0, y, NECK - 0.5, 9, 0, 0.1, Math.PI - 0.1);
+    ctx.stroke();
+  }
+  const lip = ctx.createLinearGradient(-NECK, 0, NECK, 0);
+  for (const [stop, alpha] of [[0, 0.9], [0.14, 0.4], [0.3, 0.98], [0.42, 0.36], [0.72, 0.3], [0.88, 0.8], [1, 0.6]]) lip.addColorStop(stop, `rgba(${glass}, ${alpha})`);
+  ctx.strokeStyle = 'rgba(7, 24, 18, 0.45)';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.ellipse(0, 0.5, NECK, 9, 0, 0, Math.PI * 2);
   ctx.stroke();
+  ctx.strokeStyle = lip;
+  ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.ellipse(0, 0, NECK, 9, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.ellipse(0, 5, NECK + 1, 9, 0, 0.12, Math.PI - 0.12);
-  ctx.strokeStyle = `rgba(${glass}, 0.28)`;
-  ctx.stroke();
-
-  const shine = ctx.createLinearGradient(0, 70, 0, 270);
-  shine.addColorStop(0, `rgba(${glass}, 0)`);
-  shine.addColorStop(0.3, `rgba(${glass}, 0.4)`);
-  shine.addColorStop(1, `rgba(${glass}, 0)`);
-  ctx.strokeStyle = shine;
-  ctx.lineCap = 'round';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(-WALL + 10, 72);
-  ctx.lineTo(-WALL + 10, 270);
-  ctx.stroke();
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(WALL - 7, 84);
-  ctx.lineTo(WALL - 7, 260);
   ctx.stroke();
   ctx.restore();
 
