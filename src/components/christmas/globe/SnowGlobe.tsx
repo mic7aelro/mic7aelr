@@ -232,11 +232,11 @@ export function SnowGlobe() {
       <div className={styles.words} aria-live="polite">
         {stage === 'start' && <h1>Shake it, Mel</h1>}
         {stage === 'words' && words && (
-          <figure key={words.id}>
+          <figure key={words.id} data-long={words.text.length > 58}>
             <blockquote aria-label={words.text}>
               {words.text.split(' ').map((part, i) => <span key={i} aria-hidden="true" style={{ '--i': i } as CSSProperties}>{part} </span>)}
             </blockquote>
-            {words.verse && <figcaption>{words.verse}</figcaption>}
+            <figcaption>{words.verse}</figcaption>
           </figure>
         )}
       </div>
@@ -271,7 +271,7 @@ export function SnowGlobe() {
           <ul>
             {kept.map(({ id, text, verse }) => (
               <li key={id}>
-                <p>{text}{verse && <small>{verse}</small>}</p>
+                <p>{text}<small>{verse}</small></p>
                 <button type="button" className={styles.icon} aria-label={`Let this one go: ${text}`} onClick={() => save && keep(toggleKept(save, id))}><Heart weight="fill" aria-hidden="true" /></button>
               </li>
             ))}

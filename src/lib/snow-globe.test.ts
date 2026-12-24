@@ -8,9 +8,9 @@ describe('snow globe', () => {
     expect(new Set(AFFIRMATIONS.map(({ id }) => id)).size).toBe(AFFIRMATIONS.length);
     expect(new Set(AFFIRMATIONS.map(({ text }) => text)).size).toBe(AFFIRMATIONS.length);
     for (const { text, verse } of AFFIRMATIONS) {
-      expect(text.length).toBeLessThan(72);
+      expect(text.length).toBeLessThan(88);
       expect(text).toMatch(/[.]$/);
-      if (verse) expect(verse).toMatch(/^(\d )?[A-Z][a-z]+ \d+:\d+(-\d+)?$/);
+      expect(verse).toMatch(/^(\d )?[A-Z][a-z]+ \d+:\d+(-\d+)?$/);
     }
   });
   it('gives each one before it gives one again', () => {
@@ -21,12 +21,13 @@ describe('snow globe', () => {
       save = result.save;
       given.push(result.next.id);
     }
+    expect(given[0]).toBe('c1');
     expect(new Set(given.slice(0, -1)).size).toBe(AFFIRMATIONS.length);
     expect(given.at(-1)).not.toBe(given.at(-2));
   });
   it('keeps and removes words, and ignores bad saved text', () => {
-    const save = toggleKept(toggleKept(readGlobe('{"kept":["m1","nothing",4],"seen":7}'), 'g1'), 'm1');
-    expect(keptWords(save).map(({ id }) => id)).toEqual(['g1']);
+    const save = toggleKept(toggleKept(readGlobe('{"kept":["s1","nothing",4],"seen":7}'), 't1'), 's1');
+    expect(keptWords(save).map(({ id }) => id)).toEqual(['t1']);
     expect(readGlobe('broken')).toEqual({ kept: [], seen: [], sound: true });
   });
   it('plays clean music', () => {

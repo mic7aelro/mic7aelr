@@ -104,7 +104,7 @@ The `/christmas/verse-jar` route takes any word and gives a Bible verse. It uses
 
 The `/christmas/snow-globe` route is a snow globe for Mel. She shakes the phone, the snow falls, a music box plays, and an affirmation comes. It uses no AI, and it sends nothing to a server.
 
-- `src/data/affirmations.ts` holds the words. Some of them have a place in the Bible. Do not change the `id` of a line, because the browser keeps it.
+- `src/data/affirmations.ts` holds the words. Each one stands on a place in the Bible, in simple words. The first shake always gives the first line. Do not change the `id` of a line, because the browser keeps it.
 - `src/lib/snow-globe-save.ts` gives each line one time before a line comes again. The kept words stay in the browser.
 - `src/lib/music-box.ts` makes the music. The tune is "Silent Night" (1818), one phrase for each shake.
 - `src/components/christmas/globe/` draws the globe with three.js. `CHILDREN` in `figures.ts` is the number of children next to the mother.
