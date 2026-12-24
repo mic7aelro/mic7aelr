@@ -10,7 +10,7 @@ type Spot = [number, number, number];
 const spot = ([x, y, z]: Spot) => new THREE.Vector3(x, y, z);
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 /** Go a little too far and come back, as a flower does when it opens. */
-const spring = (t: number) => 1 + 2.1 * (t - 1) ** 3 + 1.1 * (t - 1) ** 2;
+export const spring = (t: number) => 1 + 2.1 * (t - 1) ** 3 + 1.1 * (t - 1) ** 2;
 const soft = (t: number) => t * t * (3 - 2 * t);
 
 export interface Plant {
@@ -63,7 +63,7 @@ class Builder {
 }
 
 /** A tube that gets thin toward its end */
-function taper(points: Spot[], thick: number, thin: number, steps = 40, sides = 12, lump?: (at: number, angle: number) => number) {
+export function taper(points: Spot[], thick: number, thin: number, steps = 40, sides = 12, lump?: (at: number, angle: number) => number) {
   const curve = new THREE.CatmullRomCurve3(points.map(spot));
   const shape = new THREE.TubeGeometry(curve, steps, 1, sides);
   const [place, uv] = [shape.getAttribute('position'), shape.getAttribute('uv')];
@@ -100,7 +100,7 @@ interface PetalLook {
 }
 
 /** A petal or a leaf. It starts at 0 and points up. The front side is +z. */
-function petal({ long, wide, belly = 0.55, curl = 0.2, cup = 0.15, wave = 0, colors, vein = 0.12, detail = 14 }: PetalLook) {
+export function petal({ long, wide, belly = 0.55, curl = 0.2, cup = 0.15, wave = 0, colors, vein = 0.12, detail = 22 }: PetalLook) {
   const shape = new THREE.PlaneGeometry(1, 1, Math.max(2, Math.round(detail * 0.6)), detail).translate(0, 0.5, 0);
   const place = shape.getAttribute('position');
   const tints = colors.map((color) => new THREE.Color(color));
@@ -121,16 +121,49 @@ function petal({ long, wide, belly = 0.55, curl = 0.2, cup = 0.15, wave = 0, col
   return shape;
 }
 
-const petalSkin = () => new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.52, sheen: 0.5, sheenRoughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.045 });
-const leafSkin = () => new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.38, envMapIntensity: 0.7 });
+/** Draw thin veins for each pixel, so they stay sharp near the camera. `s` goes from side to side, and vUv.y goes to the end. */
+const VEINS = {
+  petal: `float across = s * 10.0 + sin(vUv.y * 8.0 + s * 5.0) * 0.3;
+    diffuseColor.rgb *= 1.0 - thin(across, 0.2) * 0.13 * (1.0 - vUv.y * 0.55);`,
+  leaf: `diffuseColor.rgb *= 1.0 + thin(vUv.y * 11.0 - abs(s) * 2.4, 0.16) * 0.2 * (1.0 - abs(s) * 0.7);
+    diffuseColor.rgb *= 1.0 - thin(s * 13.0 + sin(vUv.y * 60.0) * 0.12, 0.3) * 0.06;
+    diffuseColor.rgb *= 1.0 + 0.35 * exp(-pow(s * 24.0, 2.0));`,
+};
+
+function veined<T extends THREE.MeshStandardMaterial>(material: T, kind: keyof typeof VEINS): T {
+  material.defines = { ...material.defines, USE_UV: '' };
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        // A thin line at each full number. Far from the camera, the lines go away, so they do not flicker.
+        float thin(float place, float wide) {
+          float soft = fwidth(place);
+          float line = 1.0 - smoothstep(0.0, wide + soft, abs(fract(place) - 0.5) * 2.0);
+          return line * (1.0 - smoothstep(0.35, 0.9, soft));
+        }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float s = (vUv.x - 0.5) * 2.0;
+        ${VEINS[kind]}`);
+  };
+  material.customProgramCacheKey = () => `veined-${kind}`;
+  return material;
+}
+
+const petalSkin = () => veined(new THREE.MeshPhysicalMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.52, sheen: 0.5, sheenRoughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.045 }), 'petal');
+const leafSkin = () => veined(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.42, envMapIntensity: 0.7 }), 'leaf');
 /** Leaves on a flat picture. Both sides get the same light, so no leaf is black. */
 function leafCard(kind: 'mango' | 'avocado' | 'olive' | 'jasmine', vertexColors = false) {
   const material = card(kind) as THREE.MeshStandardMaterial;
   material.vertexColors = vertexColors;
   material.color.set('#dfe6c8');
   material.roughness = 0.6;
+  // The edge of each leaf is smooth, not made of squares.
+  material.alphaToCoverage = true;
   material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'))
+      // The leaves at the side of a tree were white, because they reflected the sky too much.
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.3; material.specularColorBlended *= 0.3; material.specularF90 = 0.08;');
   };
   material.customProgramCacheKey = () => `leaf-${vertexColors}`;
   return material;
@@ -215,7 +248,7 @@ function sunflower(): Plant {
         const turn = new THREE.Group();
         turn.rotation.z = (i / count) * 6.283 + ring * 0.17 + (random() - 0.5) * 0.09;
         add(turn, petal({
-          long: 0.4 - ring * 0.045, wide: 0.13, belly: 0.5, curl: 0.16 + random() * 0.22, cup: 0.28, colors: ['#d9780f', '#f7b415', '#ffd23a'], vein: 0.22, detail: 9,
+          long: 0.4 - ring * 0.045, wide: 0.13, belly: 0.5, curl: 0.16 + random() * 0.22, cup: 0.28, colors: ['#d9780f', '#f7b415', '#ffd23a'], vein: 0.22, detail: 14,
         }), skin, [0, 0.26, ring * 0.014], [0.14 + ring * 0.2 + (random() - 0.5) * 0.16, 0, 0]);
         bloom.add(turn);
       }
@@ -231,7 +264,7 @@ function sunflower(): Plant {
     for (let i = 0; i < 13; i += 1) {
       const turn = new THREE.Group();
       turn.rotation.z = (i / 13) * 6.283;
-      add(turn, petal({ long: 0.3, wide: 0.13, belly: 0.35, curl: 0.3, colors: ['#5d8a37', '#6f9d42', '#93b95a'], detail: 7 }), green, [0, 0.2, -0.05], [-0.15, 0, 0]);
+      add(turn, petal({ long: 0.3, wide: 0.13, belly: 0.35, curl: 0.3, colors: ['#5d8a37', '#6f9d42', '#93b95a'], detail: 11 }), green, [0, 0.2, -0.05], [-0.15, 0, 0]);
       bloom.add(turn);
     }
     add(bloom, new THREE.SphereGeometry(0.17, 24, 14).scale(1, 1, 0.6), stalk, [0, 0, -0.07]);
@@ -431,7 +464,7 @@ function blush(shape: THREE.BufferGeometry, colors: string[], side = 0) {
 const PEAR: Point[] = [[0.001, 0], [0.028, -0.008], [0.05, -0.04], [0.066, -0.09], [0.088, -0.15], [0.105, -0.21], [0.1, -0.262], [0.072, -0.298], [0.036, -0.314], [0.001, -0.318]];
 
 function avocado(): Plant {
-  const skin = surface('leather', '#41612c', 0.35, { roughness: 0.5, bumpScale: 3 });
+  const skin = surface('leather', '#55783a', 0.35, { roughness: 0.5, bumpScale: 3 });
   const pear = () => new THREE.SplineCurve(PEAR.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(28).map(({ x, y }): Point => [x, y]);
   const plant = tree({
     seed: 21, height: 3.5, trunk: 0.17, bark: '#8a7157', crown: { wide: 1.28, tall: 2.3 }, leaf: leafCard('avocado', true), leafSize: 0.62, clusters: 190, bend: 0.35, fruits: 13,
@@ -524,7 +557,7 @@ function cactus(): Plant {
     for (let ring = 0; ring < 3; ring += 1) for (let i = 0; i < 9; i += 1) {
       const turn = new THREE.Group();
       turn.rotation.y = (i / 9) * 6.283 + ring * 0.35;
-      add(turn, petal({ long: 0.2 - ring * 0.03, wide: 0.075, belly: 0.62, curl: 0.35, cup: 0.3, colors: ['#ffd9a0', '#ee4f8b', '#ff8fb8'] }), pink, [0, 0, 0], [0.95 - ring * 0.3, Math.PI, 0]);
+      add(turn, petal({ long: 0.2 - ring * 0.03, wide: 0.075, belly: 0.62, curl: 0.35, cup: 0.3, colors: ['#ffd9a0', '#ee4f8b', '#ff8fb8'], detail: 12 }), pink, [0, 0, 0], [0.95 - ring * 0.3, Math.PI, 0]);
       bloom.add(turn);
     }
     add(bloom, new THREE.SphereGeometry(0.03, 16, 12), plain('#f7cf4a'), [0, 0.045, 0]);
@@ -618,7 +651,7 @@ function jasmine(): Plant {
   const [white, yellow, blush_] = [petalSkin(), plain('#f4d265'), plain('#eab9c4')];
   const star = (() => {
     const bloom = new THREE.Group();
-    for (let i = 0; i < 5; i += 1) add(bloom, petal({ long: 0.098, wide: 0.05, belly: 0.52, curl: 0.18, cup: 0.12, colors: ['#fff4d8', '#ffffff', '#ffffff'], vein: 0.05, detail: 5 }), white, [0, 0, 0], [0, 0, (i / 5) * 6.283]);
+    for (let i = 0; i < 5; i += 1) add(bloom, petal({ long: 0.098, wide: 0.05, belly: 0.52, curl: 0.18, cup: 0.12, colors: ['#fff4d8', '#ffffff', '#ffffff'], vein: 0.05, detail: 8 }), white, [0, 0, 0], [0, 0, (i / 5) * 6.283]);
     add(bloom, new THREE.SphereGeometry(0.009, 6, 5), yellow, [0, 0, 0.006]);
     add(bloom, new THREE.CylinderGeometry(0.006, 0.008, 0.09, 5).rotateX(Math.PI / 2), blush_, [0, 0, -0.045]);
     return join(bloom);
