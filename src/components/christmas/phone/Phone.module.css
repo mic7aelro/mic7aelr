@@ -209,19 +209,8 @@
   background: #000000;
 }
 
-.video iframe {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border: 0;
-}
-
 .call:not([data-stage='talking']) .video {
   opacity: 0;
-}
-
-.video[data-tap='false'] iframe {
-  pointer-events: none;
 }
 
 .portrait .face {
@@ -276,42 +265,6 @@
 .green { background: #23a647; }
 .glass { background: rgb(255 255 255 / 0.24); }
 .controls button[aria-pressed='true'] .glass { background: #ffffff; color: #1c1c1e; }
-
-/* The files on the phone. This part is small, because it is not for a child. */
-.grownUp {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 1.2rem;
-  margin-top: 1.2rem;
-  color: #5b5b60;
-  font-size: 0.92rem;
-}
-
-.grownUp p {
-  width: 100%;
-  line-height: 1.4;
-}
-
-.grownUp :is(label, button) {
-  position: relative;
-  display: flex;
-  align-items: center;
-  min-height: 2.75rem;
-  color: #0058d6;
-}
-
-.grownUp input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-
-.grownUp label:has(input:focus-visible) {
-  outline: 3px solid #0a6cff;
-  outline-offset: 3px;
-}
 
 /* A voice call uses only the sound of the file. */
 .call[data-look='voice'] .video {
