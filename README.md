@@ -100,6 +100,16 @@ The `/christmas/verse-jar` route takes any word and gives a Bible verse. It uses
 - `src/lib/verse-match.ts` finds verses for a word. It looks for a theme first, then for the word in the verses. If it finds nothing, it uses a verse that is good on any day.
 - `src/lib/shake.ts` reads the motion of the phone. A phone sends motion data only over HTTPS or from `localhost`.
 
+### Garden
+
+The `/christmas/garden` route holds voice notes for Mom. A plant grows while its note plays, and it stays grown after that. The sky follows the time of day.
+
+- `src/data/garden.ts` lists the notes and their plants.
+- `src/components/christmas/garden/plants.ts` builds the plants, and `garden-view.ts` draws the garden.
+- The recordings stay in the MongoDB bucket `christmas_garden`. They have no passcode, so anyone who has the address of the page can play them.
+
+To upload the recordings, keep them outside this repository. Give each file the id of its note, for example `meal-prayer.m4a`. Then run `node --env-file=.env.local scripts/upload-garden-notes.mjs <folder> --apply`.
+
 ### Flight deck
 
 The `/christmas/flight-deck` route is a flight game. The pilot tilts the phone to steer and presses the screen to shoot. The game works only on a wide screen. Before a mission, the pilot holds the phone in a comfortable way and presses Start. That position is the center of the steering.

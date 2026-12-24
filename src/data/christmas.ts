@@ -2,6 +2,11 @@
 
 export type PaperPattern = 'hearts' | 'flowers' | 'stars' | 'stripes' | 'plaid' | 'confetti';
 
+interface GiftLink {
+  href: string;
+  label: string;
+}
+
 export interface ChristmasPresent {
   /** Also the address of the present. Example: /christmas/mom */
   id: string;
@@ -14,10 +19,12 @@ export interface ChristmasPresent {
   /** Seed for the torn edge. Each present tears in its own way. */
   seed: number;
   /** `link` opens the gift on its own page. */
-  gift: { title: string; link?: { href: string; label: string } };
+  gift: { title: string; link?: GiftLink; second?: GiftLink };
 }
 
 const VERSE_JAR = { title: 'A verse jar', link: { href: '/christmas/verse-jar', label: 'Open the jar' } };
+
+const GARDEN = { title: 'A garden that grows', link: { href: '/christmas/garden', label: 'Open the gate' }, second: { href: '/christmas/verse-jar', label: 'Open the verse jar' } };
 
 const FLIGHT_DECK = { title: 'Your own flight deck', link: { href: '/christmas/flight-deck', label: 'Climb in' } };
 
@@ -27,7 +34,7 @@ export const CHRISTMAS_PRESENTS: ChristmasPresent[] = [
     names: ['1rnsfcqt3ne', '1zu313i42rs'],
   },
   {
-    id: 'mom', label: 'Mom', greeting: 'Merry Christmas, Mom', pattern: 'flowers', seed: 11, gift: VERSE_JAR,
+    id: 'mom', label: 'Mom', greeting: 'Merry Christmas, Mom', pattern: 'flowers', seed: 11, gift: GARDEN,
     names: ['09huhtbms0y', '19xjo4nnkig', '2gjn49b9ezb', '1tqsbr3rdbe', '1jjubmwuz13', '16sw777bury'],
   },
   {

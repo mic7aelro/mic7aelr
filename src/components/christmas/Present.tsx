@@ -192,6 +192,7 @@ export function Present({ present }: { present: ChristmasPresent }) {
         <div ref={giftRef} className={styles.gift} tabIndex={-1} inert={stage !== 'open'}>
           <p>{gift.title}</p>
           {gift.link && <Link className={styles.giftLink} href={gift.link.href}>{gift.link.label}</Link>}
+          {gift.second && <Link className={styles.giftSecond} href={gift.second.href}>{gift.second.label}</Link>}
         </div>
         <canvas
           ref={canvasRef}

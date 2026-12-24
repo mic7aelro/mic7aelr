@@ -125,6 +125,13 @@
   white-space: nowrap;
 }
 
+.giftSecond {
+  color: inherit;
+  font-size: 0.95rem;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
 .giftLink:active {
   transform: translateY(1px);
 }

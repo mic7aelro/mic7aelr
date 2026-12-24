@@ -1,0 +1,206 @@
+.garden {
+  --edge: 1.5rem;
+
+  position: relative;
+  height: 100svh;
+  min-height: 30rem;
+  overflow: clip;
+  background: #16241a;
+  color: #ffffff;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.pages {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: flex;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.pages::-webkit-scrollbar {
+  display: none;
+}
+
+.page {
+  position: relative;
+  display: flex;
+  flex: 0 0 100%;
+  align-items: end;
+  padding: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+/* The dark lower part keeps the text clear at each time of the day. */
+.words {
+  width: 100%;
+  padding: 5rem var(--edge) max(1.4rem, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, rgb(13 26 16 / 0.62) 34%, rgb(13 26 16 / 0.88));
+}
+
+.words > * {
+  max-width: 34rem;
+  margin-inline: auto;
+}
+
+.words h1,
+.words h2 {
+  font-weight: 500;
+  line-height: 1.06;
+  letter-spacing: -0.015em;
+}
+
+.words h1 {
+  font-size: clamp(2.7rem, 12vw, 4.4rem);
+}
+
+.words h2 {
+  margin-top: 0.15rem;
+  font-size: clamp(2.05rem, 9vw, 3.4rem);
+  text-wrap: balance;
+  white-space: pre-line;
+}
+
+.words p {
+  color: rgb(255 255 255 / 0.86);
+  line-height: 1.45;
+}
+
+.words > a {
+  display: block;
+  width: fit-content;
+  margin-top: 0.9rem;
+  margin-inline: max(0px, calc((100% - 34rem) / 2));
+  text-decoration: underline;
+  text-underline-offset: 0.35em;
+}
+
+.list {
+  margin-top: 0.8rem;
+  list-style: none;
+}
+
+.list button {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 2.35rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.list svg {
+  flex: none;
+  color: #bfe3a0;
+  font-size: 1.3rem;
+}
+
+.player {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  margin-top: 1.2rem;
+}
+
+.player button {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  border: 0;
+  border-radius: 50%;
+  background: #f6f3e6;
+  color: #1d3a24;
+  font-size: 1.7rem;
+}
+
+.player button svg:first-child {
+  position: absolute;
+  inset: -0.35rem;
+  fill: none;
+  stroke: rgb(255 255 255 / 0.3);
+  stroke-width: 2;
+  rotate: -90deg;
+}
+
+.player circle:last-child {
+  stroke: #bfe3a0;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.3s linear;
+}
+
+.player p {
+  font-variant-numeric: tabular-nums;
+}
+
+.player button:disabled {
+  opacity: 0.55;
+}
+
+.player button:active,
+.list button:active,
+.back:active {
+  transform: translateY(1px);
+}
+
+.soon {
+  margin-top: 1.1rem;
+}
+
+.back {
+  position: absolute;
+  z-index: 2;
+  top: max(0.9rem, env(safe-area-inset-top));
+  left: calc(var(--edge) - 0.7rem);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.6rem;
+  padding-inline: 0.95rem 1.1rem;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(13 26 16 / 0.55);
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.95rem;
+}
+
+.garden button:focus-visible,
+.garden a:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 3px;
+}
+
+.page:focus {
+  outline: none;
+}
+
+/* A wide screen has the text on the left. */
+@media (min-aspect-ratio: 1 / 1) {
+  .garden {
+    --edge: clamp(2rem, 5vw, 4.5rem);
+  }
+
+  .words > *,
+  .words > a {
+    margin-inline: 0;
+  }
+}

@@ -6,7 +6,7 @@ import { type Point } from './build';
 /** Detailed surfaces for the world: stone, plaster, decks, bark and leaves. The game draws every image itself. */
 
 type Kind = 'plaster' | 'rock' | 'deck' | 'hull' | 'bark' | 'ice' | 'leather';
-type Card = 'pine' | 'palm' | 'fern' | 'wake';
+type Card = 'pine' | 'palm' | 'fern' | 'wake' | 'mango' | 'avocado' | 'olive' | 'jasmine';
 
 const SIZE = 1024;
 
@@ -301,6 +301,49 @@ export function surface(kind: Kind, color: string, span: number, options: THREE.
 
 const cards = new Map<Card, HTMLCanvasElement>();
 
+/** A twig with leaves. The twig starts at the lower edge. */
+function spray(ctx: CanvasRenderingContext2D, random: () => number, { count, long, wide, light, dark, twig }: {
+  count: number; long: number; wide: number; light: [number, number, number]; dark: [number, number, number]; twig: string;
+}) {
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = twig;
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.moveTo(256, 512);
+  ctx.quadraticCurveTo(236, 300, 262, 70);
+  ctx.stroke();
+  for (let i = 0; i < count; i += 1) {
+    const at = i / (count - 1);
+    const [x, y] = [256 - Math.sin(at * Math.PI) * 13, 470 - at * 400];
+    const side = i % 2 ? 1 : -1;
+    const size = long * (0.72 + random() * 0.4) * (1 - at * 0.22);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(i === count - 1 ? 0.05 : side * (0.62 + random() * 0.55));
+    const tone = random();
+    const color = (shade: number) => `rgb(${light.map((value, n) => Math.round((dark[n] + (value - dark[n]) * tone) * shade)).join(',')})`;
+    const skin = ctx.createLinearGradient(-wide, 0, wide, 0);
+    skin.addColorStop(0, color(0.72));
+    skin.addColorStop(0.48, color(1));
+    skin.addColorStop(0.52, color(0.8));
+    skin.addColorStop(1, color(1.16));
+    ctx.fillStyle = skin;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(wide, -size * 0.25, wide * 0.85, -size * 0.72, 0, -size);
+    ctx.bezierCurveTo(-wide * 0.85, -size * 0.72, -wide, -size * 0.25, 0, 0);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(236, 240, 190, 0.5)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -size * 0.94);
+    for (let n = 1; n < 7; n += 1) for (const way of [-1, 1]) { ctx.moveTo(0, -size * n * 0.13); ctx.lineTo(way * wide * 0.62, -size * (n * 0.13 + 0.1)); }
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
 const CARD: Record<Card, (ctx: CanvasRenderingContext2D, random: () => number) => void> = {
   // The branch starts at the lower edge.
   pine(ctx, random) {
@@ -378,6 +421,10 @@ const CARD: Record<Card, (ctx: CanvasRenderingContext2D, random: () => number) =
       }
     }
   },
+  mango: (ctx, random) => spray(ctx, random, { count: 17, long: 215, wide: 27, light: [104, 146, 62], dark: [38, 78, 34], twig: '#6f5b3a' }),
+  avocado: (ctx, random) => spray(ctx, random, { count: 14, long: 170, wide: 47, light: [96, 138, 58], dark: [34, 72, 32], twig: '#66603a' }),
+  olive: (ctx, random) => spray(ctx, random, { count: 26, long: 122, wide: 14, light: [176, 188, 150], dark: [88, 108, 78], twig: '#857a62' }),
+  jasmine: (ctx, random) => spray(ctx, random, { count: 19, long: 96, wide: 25, light: [98, 150, 74], dark: [36, 86, 42], twig: '#5e6b3c' }),
   // White water behind and beside a ship. The bow is at the upper edge.
   wake(ctx, random) {
     for (let i = 0; i < 2600; i += 1) {
