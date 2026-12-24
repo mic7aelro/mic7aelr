@@ -25,6 +25,8 @@ export interface ChristmasPresent extends PresentBox {
 
 const VERSE_JAR = { title: 'A verse jar', link: { href: '/christmas/verse-jar', label: 'Open the jar' } };
 
+const SNOW_GLOBE = { title: 'A snow globe', link: { href: '/christmas/snow-globe', label: 'Shake it' } };
+
 const GARDEN = { title: 'A garden that grows', link: { href: '/christmas/garden', label: 'Open the gate' } };
 
 const JETS_GRID = { title: 'Your own Jets grid', link: { href: '/christmas/jets-grid', label: 'Take the field' } };
@@ -51,6 +53,7 @@ export const CHRISTMAS_PRESENTS: ChristmasPresent[] = [
   },
   {
     id: 'mel', label: 'Mel', greeting: 'Merry Christmas, Mel', pattern: 'stripes', seed: 17, gift: VERSE_JAR,
+    second: { pattern: 'stars', seed: 39, gift: SNOW_GLOBE },
     names: ['0xsw7jq444e', '1uy7sg2mbsk'],
   },
   {

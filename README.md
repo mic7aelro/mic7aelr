@@ -100,6 +100,15 @@ The `/christmas/verse-jar` route takes any word and gives a Bible verse. It uses
 - `src/lib/verse-match.ts` finds verses for a word. It looks for a theme first, then for the word in the verses. If it finds nothing, it uses a verse that is good on any day.
 - `src/lib/shake.ts` reads the motion of the phone. A phone sends motion data only over HTTPS or from `localhost`.
 
+### Snow globe
+
+The `/christmas/snow-globe` route is a snow globe for Mel. She shakes the phone, the snow falls, a music box plays, and an affirmation comes. It uses no AI, and it sends nothing to a server.
+
+- `src/data/affirmations.ts` holds the words. Some of them have a place in the Bible. Do not change the `id` of a line, because the browser keeps it.
+- `src/lib/snow-globe-save.ts` gives each line one time before a line comes again. The kept words stay in the browser.
+- `src/lib/music-box.ts` makes the music. The tune is "Silent Night" (1818), one phrase for each shake.
+- `src/components/christmas/globe/` draws the globe with three.js. `CHILDREN` in `figures.ts` is the number of children next to the mother.
+
 ### Jets grid
 
 The `/christmas/jets-grid` route is a grid game about players of the Jets. Each square needs a player who fits two clues. A new grid comes every day.
