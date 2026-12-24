@@ -1,27 +1,13 @@
 import type { Metadata } from 'next';
-import { Anton, Oswald, Inter } from 'next/font/google';
+import { preload } from 'react-dom';
 import { LiverpoolHub } from '@/components/liverpool/LiverpoolHub';
+import './fonts.css';
 
-const anton = Anton({
-  subsets: ['latin'],
-  weight: '400',
-  variable: '--font-anton',
-  display: 'swap',
-});
-
-const oswald = Oswald({
-  subsets: ['latin'],
-  weight: ['300', '400', '500', '600', '700'],
-  variable: '--font-oswald',
-  display: 'swap',
-});
-
-const inter = Inter({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-inter',
-  display: 'swap',
-});
+const FONT_FILES = [
+  '/fonts/anton-latin.woff2',
+  '/fonts/oswald-latin.woff2',
+  '/fonts/inter-latin.woff2',
+];
 
 export const metadata: Metadata = {
   title: 'This Is Anfield — Liverpool FC 25/26 Catch-Up Hub',
@@ -30,8 +16,12 @@ export const metadata: Metadata = {
 };
 
 export default function LiverpoolPage() {
+  for (const file of FONT_FILES) {
+    preload(file, { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' });
+  }
+
   return (
-    <main className={`${anton.variable} ${oswald.variable} ${inter.variable}`}>
+    <main>
       <LiverpoolHub />
     </main>
   );

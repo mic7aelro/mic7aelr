@@ -77,3 +77,38 @@ Without `TYPESAFE_API_KEY`, the solver still works. It uses the shortest option 
 Each solve makes up to 10 requests to Jev. The API route allows 10 solves each minute for each address.
 
 Run `npm test` to check the simulator, the algorithm tables, and the solver.
+
+## Christmas
+
+Each person has a private address with one wrapped present: `/christmas/marla`, `/christmas/mom`, `/christmas/dad`, `/christmas/mel`, `/christmas/robby` and `/christmas/nieces`. The `/christmas` route shows all the presents. No page links to these routes, and search engines do not index them. The routes have no password.
+
+- `src/data/christmas.ts` lists the presents. Change `gift` to change what a present shows.
+- `src/lib/paper-tear.ts` holds the geometry of the tear.
+- `src/components/christmas/paper.ts` draws the paper on a canvas.
+
+### Verse jar
+
+The `/christmas/verse-jar` route takes any word and gives a Bible verse. It uses no AI, and it sends no text to a server.
+
+- `src/data/verses.ts` holds the verses and the words of each theme. The text is the King James Version.
+- `src/lib/verse-match.ts` finds verses for a word. It looks for a theme first, then for the word in the verses. If it finds nothing, it uses a verse that is good on any day.
+- `src/lib/shake.ts` reads the motion of the phone. A phone sends motion data only over HTTPS or from `localhost`.
+
+### Flight deck
+
+The `/christmas/flight-deck` route is a flight game. The pilot tilts the phone to steer and presses the screen to shoot. The game works only on a wide screen.
+
+- `src/lib/flight/levels.ts` builds the missions. Each of the two campaigns has 45 missions.
+- `src/lib/flight/sim.ts` holds the rules. It draws nothing, so `flight.test.ts` can fly every mission with a test pilot.
+- `src/components/christmas/flight` draws the ships and the worlds, and makes the sound effects.
+- `FLIGHT_MESSAGES` in `src/data/christmas.ts` holds messages that show after a mission.
+
+The browser keeps the progress of the game. The songs stay in the MongoDB bucket `christmas_music`. The music needs `MONGODB_URI`. `src/lib/flight/playlist.ts` chooses the songs for each mission by their titles.
+
+The songs have no passcode now. Anyone who has the address of the game can play them. To add a passcode, set this server environment variable. Then the server sends a song only after the visitor enters the passcode.
+
+```text
+DAD_MUSIC_PASSCODE=
+```
+
+To upload the songs, keep the MP3 files outside this repository and run `node scripts/upload-flight-music.mjs <folder> --apply`. The file name becomes the title in the game. To start a song at a later time, cut the file before you upload it.

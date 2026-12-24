@@ -1,0 +1,221 @@
+/* Shape rule: paper and gift boxes have square corners. Controls are pills. */
+.page {
+  --christmas-background: #10241e;
+  --christmas-text: #eef4f2;
+  --christmas-muted: #b4c6c0;
+  --christmas-shadow: rgb(3 14 10 / 0.5);
+  --gift-background: #f7faf9;
+  --gift-text: #b3243b;
+
+  min-height: 100dvh;
+  overflow: clip;
+  padding: 2rem 1.5rem 4rem;
+  background: var(--christmas-background);
+  color: var(--christmas-text);
+}
+
+:global(html[data-theme='light']) .page {
+  --christmas-background: #dce8e4;
+  --christmas-text: #14302a;
+  --christmas-muted: #41594f;
+  --christmas-shadow: rgb(24 62 50 / 0.3);
+}
+
+.header {
+  max-width: 62rem;
+  margin-inline: auto;
+}
+
+.header h1 {
+  font-size: clamp(2.6rem, 12vw, 5rem);
+  font-weight: 500;
+}
+
+.header p {
+  max-width: 24rem;
+  margin-top: 0.75rem;
+  color: var(--christmas-muted);
+  line-height: 1.5;
+}
+
+.personPage {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+
+.personPage .header {
+  width: 100%;
+}
+
+/* The space above holds the bow. */
+.onePresent {
+  width: min(100%, 34rem, 62svh);
+  margin: auto;
+  padding-top: 5rem;
+  list-style: none;
+}
+
+.presents {
+  display: grid;
+  gap: 2.5rem;
+  max-width: 62rem;
+  margin: 2rem auto 0;
+  list-style: none;
+}
+
+.present {
+  min-width: 0;
+  scroll-margin-top: 1.5rem;
+}
+
+.label {
+  /* The space below holds the bow. */
+  margin-bottom: 3.75rem;
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.box {
+  position: relative;
+  display: flow-root;
+  aspect-ratio: var(--shape);
+  box-shadow: 0 1.1rem 2.2rem -0.6rem var(--christmas-shadow);
+}
+
+/* Each present has its own shape. */
+.hearts { --shape: 5 / 4; }
+.flowers { --shape: 1 / 1; }
+.stars { --shape: 3 / 2; }
+.stripes { --shape: 6 / 5; }
+.plaid { --shape: 4 / 3; }
+.confetti { --shape: 5 / 6; }
+
+.gift {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1.1rem;
+  /* The paper extends 1px past the gift, so no white line shows at the edge. */
+  height: calc(100% - 2px);
+  margin: 1px;
+  padding: 1.5rem;
+  background: var(--gift-background);
+  color: var(--gift-text);
+  text-align: center;
+  outline: none;
+}
+
+.gift p {
+  font-family: var(--font-cormorant), serif;
+  font-size: clamp(2.5rem, 11vw, 3.75rem);
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.giftLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.6rem;
+  padding-inline: 1.4rem;
+  border-radius: 999px;
+  background: var(--gift-text);
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.giftLink:active {
+  transform: translateY(1px);
+}
+
+.giftLink:focus-visible {
+  outline: 3px solid var(--gift-text);
+  outline-offset: 3px;
+}
+
+/* Hide the gift until the paper covers it. */
+.box[data-ready='false'] .gift {
+  visibility: hidden;
+}
+
+.paper {
+  position: absolute;
+  z-index: 1;
+  max-width: none;
+  pointer-events: none;
+}
+
+.paperButton {
+  position: absolute;
+  z-index: 2;
+  /* The area above the box holds the bow. */
+  inset: -2.4rem 0 0;
+  border: 0;
+  background: transparent;
+  /* The finger can still scroll the page up and down. */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.paperButton:focus-visible,
+.gift:focus-visible,
+.wrapAgain:focus-visible {
+  outline: 3px solid var(--christmas-text);
+  outline-offset: 4px;
+}
+
+.actions {
+  height: 2.75rem;
+  margin-top: 0.75rem;
+}
+
+.wrapAgain {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 100%;
+  padding-inline: 1.1rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--christmas-text);
+  font: inherit;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.wrapAgain:active {
+  transform: translateY(1px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .box[data-stage='opening'] .gift p,
+  .box[data-stage='open'] .gift p {
+    animation: gift-arrives 0.7s 0.35s cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
+  }
+
+  @keyframes gift-arrives {
+    from { transform: scale(0.82); }
+  }
+}
+
+/* This width includes the inner screen of a folding phone. */
+@media (min-width: 640px) {
+  .page {
+    padding: clamp(2.5rem, 5vw, 4rem) clamp(1.5rem, 4vw, 3rem) 5rem;
+  }
+
+  .presents {
+    grid-template-columns: 7fr 5fr;
+    align-items: end;
+    gap: 3rem clamp(2rem, 5vw, 4rem);
+    margin-top: 3rem;
+  }
+}
