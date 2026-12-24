@@ -1,0 +1,229 @@
+.gold { composes: gold from './Tiers.module.css'; }
+.amethyst { composes: amethyst from './Tiers.module.css'; }
+.diamond { composes: diamond from './Tiers.module.css'; }
+.pink { composes: pink from './Tiers.module.css'; }
+.opal { composes: opal from './Tiers.module.css'; }
+.dark { composes: dark from './Tiers.module.css'; }
+.invincible { composes: invincible from './Tiers.module.css'; }
+.goat { composes: goat from './Tiers.module.css'; }
+
+.stage {
+  --card-width: min(62vw, 38svh, 19rem);
+
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(1.2rem, 4svh, 2.4rem);
+  padding: max(1rem, env(safe-area-inset-top)) 1.2rem max(1rem, env(safe-area-inset-bottom));
+  overflow: hidden;
+  outline: none;
+  background: radial-gradient(90% 60% at 50% 42%, rgb(10 34 25 / 0.97), rgb(2 8 6 / 0.985));
+  color: #ffffff;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.rays {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  width: 170vmax;
+  height: 170vmax;
+  margin: -85vmax 0 0 -85vmax;
+  background: repeating-conic-gradient(var(--shine) 0 6deg, transparent 6deg 20deg);
+  mask: radial-gradient(closest-side, rgb(0 0 0 / 0.5) 8%, transparent 62%);
+  pointer-events: none;
+}
+
+.middle {
+  position: relative;
+  width: var(--card-width);
+  aspect-ratio: 5 / 7;
+  perspective: 1100px;
+}
+
+.pack,
+.card,
+.foil,
+.face,
+.reverse,
+.glow {
+  position: absolute;
+  inset: 0;
+}
+
+.glow {
+  inset: -30%;
+  opacity: 0;
+  background: radial-gradient(closest-side, var(--shine), transparent);
+}
+
+.foil {
+  display: grid;
+  place-items: center;
+  border-radius: 0.4rem;
+  background:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.2) 0 2px, transparent 2px 7px) top / 100% 5% no-repeat,
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.2) 0 2px, transparent 2px 7px) bottom / 100% 5% no-repeat,
+    linear-gradient(112deg, transparent 22%, rgb(255 255 255 / 0.42) 34%, transparent 44%, transparent 60%, rgb(255 255 255 / 0.22) 70%, transparent 80%),
+    linear-gradient(165deg, #1f8a5c, #0c4a30 55%, #17704a);
+}
+
+.foil img {
+  width: 74%;
+  height: auto;
+}
+
+.card {
+  transform-style: preserve-3d;
+}
+
+.face,
+.reverse {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8% 7%;
+  overflow: hidden;
+  border: 3px solid var(--edge-color);
+  border-radius: 0.9rem;
+  background: var(--card);
+  color: var(--ink);
+  text-align: center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* A light goes across the card. */
+.face::after {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(115deg, transparent 42%, rgb(255 255 255 / 0.4) 50%, transparent 58%);
+  translate: -90% 0;
+  pointer-events: none;
+}
+
+.reverse {
+  justify-content: center;
+  transform: rotateY(180deg);
+}
+
+.face > p:first-child {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.face img,
+.reverse img {
+  width: 62%;
+  height: auto;
+  margin-block: -6%;
+}
+
+/* The white logo needs a dark shape on the light card. */
+.goat .face img,
+.goat .reverse img {
+  filter: brightness(0) opacity(0.82);
+}
+
+.face h2 {
+  width: 100%;
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: min(calc(var(--card-width) * 1.32 / var(--letters)), 2.9rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.face h2 span {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 1.1rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.face > p:last-child {
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+
+.words {
+  position: relative;
+  width: min(100%, 22rem);
+  text-align: center;
+}
+
+.words h3 {
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: clamp(1.9rem, 9vw, 2.8rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  text-shadow: 0 0 26px var(--shine);
+}
+
+.words p {
+  margin-top: 0.5rem;
+  line-height: 1.45;
+}
+
+.words button {
+  width: 100%;
+  min-height: 3rem;
+  margin-top: 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: #1f8a5c;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 700;
+}
+
+.words[inert] {
+  visibility: hidden;
+}
+
+.flash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 42%, #ffffff, var(--shine) 60%);
+  pointer-events: none;
+}
+
+/* A low, wide screen shows the words next to the card. */
+@media (max-height: 520px) and (min-aspect-ratio: 1 / 1) {
+  .stage {
+    --card-width: min(34vw, 58svh);
+
+    flex-direction: row;
+    gap: 2.4rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rays {
+    animation: turn 40s linear infinite;
+  }
+
+  .face::after {
+    animation: shine 3.4s 2.8s ease-in-out infinite;
+  }
+
+  @keyframes turn {
+    to { rotate: 360deg; }
+  }
+
+  @keyframes shine {
+    0% { translate: -90% 0; }
+    45%, 100% { translate: 90% 0; }
+  }
+}

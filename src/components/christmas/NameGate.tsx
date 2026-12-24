@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { CHRISTMAS_PRESENTS, type ChristmasPresent } from '@/data/christmas';
 import { findByName, readWords } from '@/lib/christmas-names';
 import { PresentPile } from './PresentPile';
 import { PresentScene } from './PresentScene';
 import { useBrowserColor } from './useBrowserColor';
+import { readVisit, saveVisit } from './visit';
 import styles from './Christmas.module.css';
 
 /** The pile falls for this time before the present comes up. The CSS uses the same time. */
@@ -16,7 +17,7 @@ export function NameGate() {
   const [name, setName] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
-  const [found, setFound] = useState<{ present: ChristmasPresent; greeting: string } | null>(null);
+  const [found, setFound] = useState<{ present: ChristmasPresent; greeting: string; again?: boolean } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -24,6 +25,13 @@ export function NameGate() {
 
   useBrowserColor('#10241e');
   useEffect(() => () => clearTimeout(timerRef.current), []);
+
+  // After the Back button, show the same present again.
+  useLayoutEffect(() => {
+    const { person } = readVisit();
+    const present = CHRISTMAS_PRESENTS.find(({ id }) => id === person?.id);
+    if (person && present) setFound({ present, greeting: person.greeting, again: true });
+  }, []);
 
   // The form and the present replace each other, so move the focus to the new content.
   useEffect(() => {
@@ -48,6 +56,7 @@ export function NameGate() {
     const next = { present, greeting: present.greeting ?? `Merry Christmas, ${called}` };
     // Close the keyboard of the phone.
     inputRef.current?.blur();
+    saveVisit({ person: { id: present.id, greeting: next.greeting }, open: [] });
     setProblem(null);
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setFound(next);
@@ -62,13 +71,14 @@ export function NameGate() {
 
   function askAgain() {
     returnRef.current = true;
+    saveVisit({ person: null, open: [] });
     setName('');
     setFound(null);
   }
 
   if (found) {
     return (
-      <div className={styles.arrive}>
+      <div className={found.again ? undefined : styles.arrive}>
         <PresentScene present={found.present} greeting={found.greeting} headingRef={headingRef}>
           <button type="button" className={styles.textButton} onClick={askAgain}>Enter another name</button>
         </PresentScene>

@@ -18,6 +18,11 @@
   color: var(--christmas-text);
 }
 
+/* The page does not bounce when a swipe goes past its end. */
+:global(html):has(.page) {
+  overscroll-behavior: none;
+}
+
 :global(html[data-theme='light']) .page {
   --christmas-background: #dce8e4;
   --christmas-text: #14302a;
@@ -168,8 +173,8 @@
   inset: -2.4rem 0 0;
   border: 0;
   background: transparent;
-  /* The finger can still scroll the page up and down. */
-  touch-action: pan-y;
+  /* Each swipe tears the paper. With another value, an up or down swipe drags the page instead. */
+  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -177,7 +182,6 @@
 }
 
 .paperButton:focus-visible,
-.gift:focus-visible,
 .wrapAgain:focus-visible {
   outline: 3px solid var(--christmas-text);
   outline-offset: 4px;
@@ -261,7 +265,7 @@
   }
 
   .box[data-stage='opening'] .gift p,
-  .box[data-stage='open'] .gift p {
+  .box[data-stage='open'][data-again='false'] .gift p {
     animation: gift-arrives 0.9s 0.75s cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
   }
 

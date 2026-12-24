@@ -14,6 +14,8 @@ export function PresentPile() {
     if (!pile) return;
     const boxes = [...pile.children] as HTMLElement[];
     const observer = new ResizeObserver(() => {
+      // The pile has no size when it leaves the page.
+      if (!pile.clientHeight) return;
       const scale = Math.min(window.devicePixelRatio || 1, 2);
       // A bow always has the same size. On a small screen, draw each present larger and then shrink it.
       const shrink = Math.min(1, pile.clientHeight / 200);

@@ -10,6 +10,7 @@ import { SUGGESTED_WORDS, findVerses, needsHelpLine, nextVerse } from '@/lib/ver
 import {
   JAR_SIZE, advance, createJar, dropLetters, drawScene, kick, removeLetters, returnChosenNote, type JarState, type Scene,
 } from './jar';
+import { BackLink } from './BackLink';
 import { useBrowserColor } from './useBrowserColor';
 import { useInputWithoutUndo } from './useInputWithoutUndo';
 import styles from './VerseJar.module.css';
@@ -324,6 +325,8 @@ export function VerseJar() {
   return (
     <div ref={sceneRef} className={styles.scene} data-stage={word === null ? 'ask' : 'jar'}>
       <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
+
+      <BackLink className={styles.home} />
 
       <div className={styles.top} inert={verse !== null}>
         {word === null ? (

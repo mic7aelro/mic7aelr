@@ -22,12 +22,19 @@
   pointer-events: none;
 }
 
+.home {
+  position: absolute;
+  z-index: 5;
+  top: max(0.2rem, env(safe-area-inset-top));
+  left: calc(var(--edge) - 0.3rem);
+}
+
 .top {
   position: relative;
   z-index: 2;
   /* The height stays the same, so the jar does not move between steps. */
   height: clamp(15rem, 38svh, 21rem);
-  padding: clamp(2rem, 7svh, 4.5rem) var(--edge) 0;
+  padding: clamp(3.4rem, 8svh, 4.5rem) var(--edge) 0;
 }
 
 .ask h1,

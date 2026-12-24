@@ -99,7 +99,12 @@
   width: 100%;
 }
 
+.home {
+  min-height: 1.6rem;
+}
+
 .title h1 {
+  margin-right: auto;
   font-size: 1.2rem;
   font-weight: 700;
 }

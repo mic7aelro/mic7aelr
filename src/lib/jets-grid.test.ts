@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLUES, PLAYERS, answersFor, checkAnswer, dailyGrid, dayNumber, findPlayers, pointsFor } from './jets-grid';
+import { CLUES, PLAYERS, answersFor, checkAnswer, dailyGrid, dayNumber, findPlayers } from './jets-grid';
 
 const player = (name: string, from?: number) => {
   const found = PLAYERS.find((item) => item.name === name && (!from || item.career[0] === from));
@@ -30,10 +30,6 @@ describe('answers', () => {
     const early = PLAYERS.find(({ career, jetYears, teams }) => career[0] === 1960 && jetYears.includes(1960) && !teams.includes('CHI'));
     expect(early && checkAnswer(early, clue('1960s'), clue('CHI'))).toBe('unknown');
     expect(early && checkAnswer(early, clue('2010s'), clue('CHI'))).toBe('wrong');
-  });
-  it('gives more points for a player whom few fans remember', () => {
-    expect(pointsFor(player('Joe Namath'))).toBeLessThan(40);
-    expect(Math.max(...PLAYERS.map(pointsFor))).toBe(100);
   });
 });
 

@@ -3,14 +3,15 @@
 import { ArrowCounterClockwise } from '@phosphor-icons/react';
 import gsap from 'gsap';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import type { PresentBox } from '@/data/christmas';
-import { createTear, tearTo, tornFraction, type Tear } from '@/lib/paper-tear';
+import { createTear, growTear, tearTo, tornFraction, type Tear } from '@/lib/paper-tear';
 import {
   BLEED, createPaper, createScraps, createTornEdge, drawPieces, drawWrapped, scrapColors, type PaperSize,
 } from './paper';
 import { clearEffects, playLongRip, playRibbon, playRip, playSurprise, throwConfetti, throwScraps, wakeSound } from './unwrap-effects';
 import { useBrowserColor } from './useBrowserColor';
+import { readVisit, saveVisit } from './visit';
 import styles from './Christmas.module.css';
 
 type Stage = 'wrapped' | 'opening' | 'open';
@@ -20,7 +21,9 @@ const DRAG_START = 8;
 /** The present opens when the finger tears this much of the width. */
 const OPEN_AT = 0.7;
 /** The present also opens when the finger lifts after this much. */
-const OPEN_ON_LIFT = 0.45;
+const OPEN_ON_LIFT = 0.3;
+/** An up or down swipe tears this much of the width when the finger moves one full width. */
+const TEAR_PER_WIDTH = 0.9;
 
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -29,6 +32,9 @@ export function Present({ present, name }: { present: PresentBox; name: string }
   const { pattern, seed, gift } = present;
   const [stage, setStage] = useState<Stage>('wrapped');
   const [ready, setReady] = useState(false);
+  /** True when the person opened this box earlier and then came back. */
+  const [again, setAgain] = useState(false);
+  const box = `${pattern}-${seed}`;
 
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -46,7 +52,7 @@ export function Present({ present, name }: { present: PresentBox; name: string }
   const tieRef = useRef({ undone: 0 });
   const tieTweenRef = useRef<gsap.core.Tween | null>(null);
   const tweenRef = useRef<gsap.core.Animation | null>(null);
-  const pressRef = useRef<{ pointer: number; x: number; y: number; dragged: boolean } | null>(null);
+  const pressRef = useRef<{ pointer: number; x: number; y: number; lastX: number; lastY: number; travel: number; dragged: boolean } | null>(null);
   const skipClickRef = useRef(false);
 
   useBrowserColor('#10241e');
@@ -60,6 +66,15 @@ export function Present({ present, name }: { present: PresentBox; name: string }
     if (time > 0) drawPieces(frame, scrapsRef.current, time);
     else drawWrapped(frame, pattern, tieRef.current.undone);
   }, [pattern]);
+
+  // The server cannot read the visit, so an open box opens again before the first paint.
+  useLayoutEffect(() => {
+    if (!readVisit().open.includes(box)) return;
+    tieRef.current.undone = 1;
+    flightRef.current.time = 1;
+    setAgain(true);
+    setStage('open');
+  }, [box]);
 
   // Draw the paper again when the size of the present changes. The tear stays.
   useEffect(() => {
@@ -92,12 +107,16 @@ export function Present({ present, name }: { present: PresentBox; name: string }
 
   // The pressed control goes away on each change, so move the focus to its replacement.
   useEffect(() => {
-    if (stage === 'open') giftRef.current?.focus({ preventScroll: true });
+    if (stage === 'open') {
+      giftRef.current?.focus({ preventScroll: true });
+      const { open: boxes } = readVisit();
+      if (!boxes.includes(box)) saveVisit({ open: [...boxes, box] });
+    }
     if (stage === 'wrapped' && focusPaperRef.current) {
       focusPaperRef.current = false;
       paperButtonRef.current?.focus({ preventScroll: true });
     }
-  }, [stage]);
+  }, [box, stage]);
 
   /** Open the bow. The first touch of the paper starts this. */
   function untie() {
@@ -171,6 +190,8 @@ export function Present({ present, name }: { present: PresentBox; name: string }
     tieTweenRef.current = null;
     tieRef.current.undone = 0;
     focusPaperRef.current = true;
+    saveVisit({ open: readVisit().open.filter((item) => item !== box) });
+    setAgain(false);
     draw();
     setStage('wrapped');
   }
@@ -185,7 +206,7 @@ export function Present({ present, name }: { present: PresentBox; name: string }
     if (!event.isPrimary || event.button !== 0) return;
     wakeSound();
     const [x, y] = toPaper(event);
-    pressRef.current = { pointer: event.pointerId, x, y, dragged: false };
+    pressRef.current = { pointer: event.pointerId, x, y, lastX: x, lastY: y, travel: 0, dragged: false };
     skipClickRef.current = false;
   }
 
@@ -193,9 +214,10 @@ export function Present({ present, name }: { present: PresentBox; name: string }
     const press = pressRef.current;
     if (!press || press.pointer !== event.pointerId || stage !== 'wrapped') return;
     const [x, y] = toPaper(event);
+    const { width, height } = sizeRef.current;
 
     if (!press.dragged) {
-      if (Math.abs(x - press.x) * sizeRef.current.width < DRAG_START) return;
+      if (Math.hypot((x - press.x) * width, (y - press.y) * height) < DRAG_START) return;
       press.dragged = true;
       skipClickRef.current = true;
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -205,6 +227,9 @@ export function Present({ present, name }: { present: PresentBox; name: string }
 
     const before = tornFraction(tearRef.current);
     tearTo(tearRef.current, x, y);
+    press.travel += Math.hypot(x - press.lastX, ((y - press.lastY) * height) / width);
+    [press.lastX, press.lastY] = [x, y];
+    growTear(tearRef.current, press.travel * TEAR_PER_WIDTH, y);
     const more = tornFraction(tearRef.current) - before;
     if (more > 0) {
       playRip(Math.min(1, more * 14));
@@ -236,10 +261,10 @@ export function Present({ present, name }: { present: PresentBox; name: string }
 
   return (
     <div className={styles[pattern]}>
-      <div ref={boxRef} className={styles.box} data-ready={ready} data-stage={stage}>
+      <div ref={boxRef} className={styles.box} data-ready={ready} data-stage={stage} data-again={again}>
         <div ref={giftRef} className={styles.gift} tabIndex={-1} inert={stage !== 'open'}>
           <p>{gift.title}</p>
-          {gift.link && <Link className={styles.giftLink} href={gift.link.href}>{gift.link.label}</Link>}
+          {gift.link && <Link className={styles.giftLink} href={gift.link.href} onClick={() => saveVisit({ home: window.location.pathname })}>{gift.link.label}</Link>}
         </div>
         <canvas
           ref={canvasRef}

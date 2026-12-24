@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COLUMNS, createTear, gapAt, seededRandom, tearTo, tornFraction } from './paper-tear';
+import { COLUMNS, createTear, gapAt, growTear, seededRandom, tearTo, tornFraction } from './paper-tear';
 
 describe('paper tear', () => {
   it('starts whole', () => {
@@ -39,6 +39,22 @@ describe('paper tear', () => {
     tearTo(tear, 0.6, 0.5);
     tearTo(tear, 0, 0.5);
     expect(tornFraction(tear)).toBeCloseTo(0.6);
+  });
+
+  it('opens fully from an up or down swipe', () => {
+    for (const x of [0.02, 0.3, 0.5, 0.98]) {
+      const tear = createTear();
+      tearTo(tear, x, 0.2);
+      for (let i = 1; i <= 20; i += 1) {
+        tearTo(tear, x, 0.2 + i * 0.03);
+        growTear(tear, i / 20, 0.2 + i * 0.03);
+        expect(tornFraction(tear)).toBeGreaterThan(i / 20 - 0.03);
+      }
+      expect(tornFraction(tear)).toBe(1);
+    }
+    const whole = createTear();
+    growTear(whole, 1, 0.5);
+    expect(tornFraction(whole)).toBe(0);
   });
 
   it('closes at the end of the tear and opens at the side of the paper', () => {
