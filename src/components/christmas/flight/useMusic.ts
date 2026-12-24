@@ -1,17 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { songsForMission, type Song } from '@/lib/flight/playlist';
 
-export interface Song {
-  id: string;
-  title: string;
-}
-
-/** Plays the private songs. The browser gets the songs only after the passcode. */
+/** Plays the songs. If the server has a passcode, the browser gets the songs only after the passcode. */
 export function useMusic() {
   const [status, setStatus] = useState<'none' | 'locked' | 'open'>('none');
   const [songs, setSongs] = useState<Song[]>([]);
   const [playing, setPlaying] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const songsRef = useRef<Song[]>([]);
+  /** The songs that play in turn. */
+  const queueRef = useRef<Song[]>([]);
   const currentRef = useRef<string | null>(null);
 
   const load = useCallback(async () => {
@@ -34,15 +32,15 @@ export function useMusic() {
     };
   }, [load]);
 
-  const play = useCallback((id: string) => {
+  const start = useCallback((id: string) => {
     let audio = audioRef.current;
     if (!audio) {
       audio = new Audio();
       audio.volume = 0.75;
       audio.addEventListener('ended', () => {
-        const list = songsRef.current;
+        const list = queueRef.current;
         const next = list[(list.findIndex((song) => song.id === currentRef.current) + 1) % list.length];
-        if (next) play(next.id);
+        if (next) start(next.id);
       });
       audioRef.current = audio;
     }
@@ -51,24 +49,27 @@ export function useMusic() {
     void audio.play().then(() => setPlaying(id)).catch(() => setPlaying(null));
   }, []);
 
+  /** Play one song from the list. The other songs follow it. */
+  const play = useCallback((id: string) => {
+    queueRef.current = songsRef.current;
+    start(id);
+  }, [start]);
+
   const stop = useCallback(() => {
     audioRef.current?.pause();
     setPlaying(null);
   }, []);
 
-  /** Start a song for a mission. The jets and the asteroid field have their own songs. */
+  /** Start a song for a mission. */
   const playForMission = useCallback((campaign: string, sector: string) => {
     const all = songsRef.current;
     if (!all.length) return;
-    const isJetSong = ({ title }: Song) => /danger|mighty|top.?gun|anthem/i.test(title);
-    const isAsteroidSong = ({ title }: Song) => /asteroid/i.test(title);
-    const wanted = campaign === 'jets' ? all.filter(isJetSong)
-      : sector === 'asteroids' ? all.filter(isAsteroidSong) : all.filter((song) => !isJetSong(song));
-    const list = wanted.length ? wanted : all;
+    const list = songsForMission(all, campaign, sector);
+    queueRef.current = list;
     const current = list.find(({ id }) => id === currentRef.current);
     if (current && audioRef.current?.paused === false) return;
-    play((current ?? list[Math.floor(Math.random() * list.length)]).id);
-  }, [play]);
+    start((current ?? list[Math.floor(Math.random() * list.length)]).id);
+  }, [start]);
 
   const unlock = useCallback(async (passcode: string): Promise<string | null> => {
     try {

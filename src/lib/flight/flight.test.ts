@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AREA, CAMPAIGNS, LEVEL_COUNT, createLevel, type CampaignId } from './levels';
 import { MAX_RANK, buyUpgrade, finishLevel, newSave, parseSave, upgradeCost, type FlightSave, type UpgradeId } from './save';
 import { createFlight, findTarget, flightResult, isEnemy, stepFlight, type FlightInput, type FlightState } from './sim';
+import { songsForMission } from './playlist';
 import { MAX_PART, readRange } from './range';
 import { readPose, steerFromPose } from './tilt';
 
@@ -166,6 +167,22 @@ describe('tilt', () => {
     const side = readPose(0, -45, 90);
     expect(Math.abs(side.roll)).toBeLessThan(0.01);
     expect(steerFromPose(readPose(0, -65, 90), side, false).y).toBeGreaterThan(0.8);
+  });
+});
+
+describe('songs for a mission', () => {
+  const all = ['Danger Zone', 'Mighty Wings', 'The Asteroid Field', 'The Imperial March'].map((title) => ({ id: title, title }));
+  const titles = (campaign: string, sector: string) => songsForMission(all, campaign, sector).map(({ title }) => title);
+  it('gives each campaign its own songs', () => {
+    expect(titles('jets', 'gulf')).toEqual(['Danger Zone', 'Mighty Wings']);
+    expect(titles('space', 'hoth')).toEqual(['The Asteroid Field', 'The Imperial March']);
+  });
+  it('gives the asteroids and the Death Star one song each', () => {
+    expect(titles('space', 'asteroids')).toEqual(['The Asteroid Field']);
+    expect(titles('space', 'deathstar')).toEqual(['The Imperial March']);
+  });
+  it('uses every song if none fits', () => {
+    expect(songsForMission(all.slice(0, 1), 'space', 'hoth')).toEqual(all.slice(0, 1));
   });
 });
 

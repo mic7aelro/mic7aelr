@@ -21,6 +21,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   if (!musicIsConfigured()) return NextResponse.json({ error: 'The music is not ready yet.' }, { status: 503 });
+  if (!getMusicPasscode()) return NextResponse.json({ status: 'open' });
   if (isRateLimited(clientAddress(request))) {
     return NextResponse.json({ error: 'Too many tries. Wait a few minutes and try again.' }, { status: 429 });
   }

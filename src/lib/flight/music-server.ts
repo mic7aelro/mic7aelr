@@ -1,6 +1,7 @@
 /**
- * The songs for Dad's flight game. The songs stay in a private database bucket. The server sends a song only
- * to a browser that has the passcode cookie. Use this file on the server only.
+ * The songs for Dad's flight game. The songs stay in a private database bucket. If DAD_MUSIC_PASSCODE is set,
+ * the server sends a song only to a browser that has the passcode cookie. If it is not set, the server sends
+ * the songs to anyone who has the address. Use this file on the server only.
  */
 
 import { GridFSBucket } from 'mongodb';
@@ -13,9 +14,10 @@ const SESSION_SECONDS = 60 * 60 * 24 * 365;
 const BUCKET = 'christmas_music';
 
 export const getMusicPasscode = () => process.env.DAD_MUSIC_PASSCODE || '';
-export const musicIsConfigured = () => Boolean(getMusicPasscode()) && isChristmasConfigured();
+export const musicIsConfigured = () => isChristmasConfigured();
 
 export async function canPlayMusic() {
+  if (!getMusicPasscode()) return true;
   return isSessionValueValid((await cookies()).get(COOKIE_NAME)?.value, Date.now() / 1000, getMusicPasscode());
 }
 

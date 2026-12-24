@@ -103,10 +103,12 @@ The `/christmas/flight-deck` route is a flight game. The pilot tilts the phone t
 - `src/components/christmas/flight` draws the ships and the worlds, and makes the sound effects.
 - `FLIGHT_MESSAGES` in `src/data/christmas.ts` holds messages that show after a mission.
 
-The browser keeps the progress of the game. The songs stay in the MongoDB bucket `christmas_music`. The server sends a song only after the visitor enters the passcode. Add this server environment variable. It also needs `MONGODB_URI`.
+The browser keeps the progress of the game. The songs stay in the MongoDB bucket `christmas_music`. The music needs `MONGODB_URI`. `src/lib/flight/playlist.ts` chooses the songs for each mission by their titles.
+
+The songs have no passcode now. Anyone who has the address of the game can play them. To add a passcode, set this server environment variable. Then the server sends a song only after the visitor enters the passcode.
 
 ```text
 DAD_MUSIC_PASSCODE=
 ```
 
-To upload the songs, keep the MP3 files outside this repository and run `node scripts/upload-flight-music.mjs <folder> --apply`.
+To upload the songs, keep the MP3 files outside this repository and run `node scripts/upload-flight-music.mjs <folder> --apply`. The file name becomes the title in the game. To start a song at a later time, cut the file before you upload it.
