@@ -100,12 +100,16 @@ const sunFragment = /* glsl */ `
     float spots = smoothstep(0.66, 0.74, layers(vSurface * 2.7 + 9.0));
     // The middle is almost white. The color shows near the edge.
     vec3 edge = mix(uColor, vec3(1.0, 0.93, 0.78), 0.4) * vec3(1.05, 0.99, 0.9);
-    vec3 middle = mix(uColor * vec3(1.0, 0.92, 0.7), vec3(1.0, 0.95, 0.8), 0.55) * 1.1;
+    // Only a warm sun gets golden light. A pale sun stays white.
+    float warm = smoothstep(0.02, 0.22, uColor.r - uColor.b);
+    vec3 golden = mix(uColor * vec3(1.0, 0.92, 0.7), vec3(1.0, 0.95, 0.8), 0.55) * 1.14;
+    vec3 middle = mix(mix(uColor, vec3(1.0), 0.8) * 1.14, golden, warm);
+    edge = mix(mix(uColor, vec3(1.0), 0.6) * 1.08, edge * 1.08, warm);
     vec3 color = mix(edge, middle, smoothstep(0.0, 0.85, facing));
     color *= 1.0 + (cells - 0.47) * 0.2 * (1.2 - facing);
     color *= 1.0 - spots * 0.05;
     // The thick air near the ground makes the lower part more red.
-    color *= mix(vec3(1.0, 0.88, 0.7), vec3(1.0), smoothstep(-1.0, 0.35, normalize(vNormalWorld).y));
+    color *= mix(mix(vec3(1.0), vec3(1.0, 0.88, 0.7), warm), vec3(1.0), smoothstep(-1.0, 0.35, normalize(vNormalWorld).y));
     gl_FragColor = vec4(color, smoothstep(0.0, 0.5, facing) * uFade);
     #include <colorspace_fragment>
   }`;

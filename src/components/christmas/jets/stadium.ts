@@ -117,7 +117,7 @@ export function createStadium(canvas: HTMLCanvasElement) {
     }
 
     // The towers and their lamps
-    for (const at of width > height ? [0.07, 0.3, 0.7, 0.93] : [0.36, 0.64]) {
+    for (const at of width > 1000 ? [0.1, 0.42, 0.58, 0.9] : [0.36, 0.64]) {
       const x = width * at;
       const y = 20;
       ctx.strokeStyle = '#16382b';

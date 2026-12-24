@@ -135,6 +135,7 @@
   gap: min(1.1rem, 6cqh);
   /* The paper extends 1px past the gift, so no white line shows at the edge. */
   height: calc(100% - 2px);
+  overflow: hidden;
   margin: 1px;
   padding: 0.75rem 1.25rem;
   background: var(--gift-background);
@@ -155,11 +156,12 @@
   display: inline-flex;
   align-items: center;
   min-height: 2.6rem;
-  padding-inline: 1.4rem;
+  padding-inline: min(1.4rem, 7cqw);
   border-radius: 999px;
   background: var(--gift-text);
   color: #ffffff;
-  font-size: 1rem;
+  /* A small box has smaller words. */
+  font-size: clamp(0.78rem, 8.6cqw, 1rem);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -438,6 +440,10 @@
     grid-template-columns: 2fr 3fr;
     grid-template-rows: 1fr auto;
     column-gap: 2rem;
+  }
+
+  .onePresent > div {
+    width: min(100%, max(9rem, (100svh - var(--other-height)) * (var(--shape))));
   }
 
   .onePresent {

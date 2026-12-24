@@ -211,4 +211,40 @@
   .words > a {
     margin-inline: 0;
   }
+
+  /* The words are on the left, so the right side of the garden stays bright. */
+  .words {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 100%;
+    background: linear-gradient(90deg, rgb(13 26 16 / 0.82), rgb(13 26 16 / 0.5) 34%, transparent 68%);
+  }
+
+  .words > :is(h1, h2, p) {
+    max-width: min(34rem, 56%);
+  }
+}
+
+/* A phone on its side */
+@media (min-aspect-ratio: 1 / 1) and (max-height: 520px) {
+  .garden {
+    min-height: 0;
+  }
+
+  .words {
+    padding-top: 3.2rem;
+    padding-bottom: 0.7rem;
+  }
+
+  .words h1 {
+    font-size: 2.4rem;
+  }
+
+  .list {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    column-gap: 2rem;
+    margin-top: 0.3rem;
+  }
 }
