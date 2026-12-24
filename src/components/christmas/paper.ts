@@ -189,12 +189,16 @@ function drawRibbon(ctx: Context, x: number, height: number, [color, dark]: [str
   ctx.fillRect(left, 0, ribbonWidth, height);
 }
 
-function drawBow(ctx: Context, x: number, [color, dark]: [string, string]) {
+/** `loose` goes from 0 (a tied bow) to 1 (an open ribbon). The loops get small and the tails get long. */
+function drawBow(ctx: Context, x: number, [color, dark]: [string, string], loose = 0) {
+  const [loop, tail] = [Math.max(0.04, 1 - loose * 1.05), 1 + loose * 0.95];
   ctx.save();
   ctx.translate(x, 0);
   for (const side of [-1, 1]) {
     ctx.save();
     ctx.scale(side, 1);
+    ctx.save();
+    ctx.scale(1 - loose * 0.45, tail);
 
     // Tail
     ctx.fillStyle = dark;
@@ -205,6 +209,9 @@ function drawBow(ctx: Context, x: number, [color, dark]: [string, string]) {
     ctx.lineTo(18, 42);
     ctx.quadraticCurveTo(14, 16, 0, 6);
     ctx.fill();
+    ctx.restore();
+    ctx.rotate(loose * 0.5);
+    ctx.scale(loop, loop);
 
     // Loop
     const satin = ctx.createLinearGradient(0, -44, 0, 10);
@@ -228,13 +235,14 @@ function drawBow(ctx: Context, x: number, [color, dark]: [string, string]) {
   }
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.roundRect(-12, -17, 24, 24, 7);
+  const knot = 1 - loose * 0.5;
+  ctx.roundRect(-12 * knot, -17 * knot, 24 * knot, 24 * knot, 7 * knot);
   ctx.fill();
   ctx.restore();
 }
 
-/** Draw the whole wrapped present one time. Each frame then copies this image. */
-export function createPaper(pattern: PaperPattern, seed: number, size: PaperSize): HTMLCanvasElement {
+/** Draw the paper one time. Each frame then copies this image. The pile also shows the ribbon in the image. */
+export function createPaper(pattern: PaperPattern, seed: number, size: PaperSize, ribbon = false): HTMLCanvasElement {
   const { width, height, scale } = size;
   const canvas = document.createElement('canvas');
   canvas.width = Math.round((width + BLEED.side * 2) * scale);
@@ -250,11 +258,35 @@ export function createPaper(pattern: PaperPattern, seed: number, size: PaperSize
   ctx.clip();
   drawPattern(ctx, pattern, width, height, seed);
   drawFolds(ctx, width, height);
-  const ribbonX = width * 0.5;
-  drawRibbon(ctx, ribbonX, height, STYLES[pattern].ribbon);
+  if (ribbon) drawRibbon(ctx, width * 0.5, height, STYLES[pattern].ribbon);
   ctx.restore();
-  drawBow(ctx, ribbonX, STYLES[pattern].ribbon);
+  if (ribbon) drawBow(ctx, width * 0.5, STYLES[pattern].ribbon);
   return canvas;
+}
+
+export const scrapColors = (pattern: PaperPattern) => STYLES[pattern].scraps;
+
+/** `undone` goes from 0 to 1. First the bow opens. Then the ribbon slides up and away. */
+function drawTie({ ctx, size }: Frame, pattern: PaperPattern, undone: number) {
+  if (undone >= 1) return;
+  const { ribbon } = STYLES[pattern];
+  const loose = clamp(undone / 0.55, 0, 1);
+  const away = clamp((undone - 0.4) / 0.6, 0, 1) ** 2;
+  const x = size.width * 0.5;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, size.width, size.height);
+  ctx.clip();
+  ctx.translate(Math.sin(away * 7) * 9 * away, -away * size.height * 1.08);
+  drawRibbon(ctx, x, size.height, ribbon);
+  ctx.restore();
+  ctx.save();
+  ctx.globalAlpha = clamp((1 - away) / 0.35, 0, 1);
+  ctx.translate(x + Math.sin(away * 5) * 26, -away * 150);
+  ctx.rotate(Math.sin(loose * Math.PI) * 0.12 + away * 0.7);
+  ctx.translate(-x, 0);
+  drawBow(ctx, x, ribbon, loose);
+  ctx.restore();
 }
 
 export interface TornEdge {
@@ -350,12 +382,15 @@ function drawShade({ ctx, size }: Frame, strength: number) {
 }
 
 /** Draw the present while the paper is whole or partly torn. */
-export function drawWrapped(frame: Frame) {
+export function drawWrapped(frame: Frame, pattern: PaperPattern, undone: number) {
   const { ctx, tear } = frame;
   clear(frame);
   setCssPixels(frame);
   drawPaper(frame);
-  if (tear.last <= tear.first) return;
+  if (tear.last <= tear.first) {
+    drawTie(frame, pattern, undone);
+    return;
+  }
 
   // `source-atop` keeps the white core on the paper.
   ctx.globalCompositeOperation = 'source-atop';
@@ -367,6 +402,7 @@ export function drawWrapped(frame: Frame) {
   ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
   drawShade(frame, 1);
+  drawTie(frame, pattern, undone);
 }
 
 function drawPiece(frame: Frame, side: Side, time: number) {

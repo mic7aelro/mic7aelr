@@ -4,11 +4,12 @@ import { ArrowCounterClockwise } from '@phosphor-icons/react';
 import gsap from 'gsap';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
-import type { ChristmasPresent } from '@/data/christmas';
+import type { PresentBox } from '@/data/christmas';
 import { createTear, tearTo, tornFraction, type Tear } from '@/lib/paper-tear';
 import {
-  BLEED, createPaper, createScraps, createTornEdge, drawPieces, drawWrapped, type PaperSize,
+  BLEED, createPaper, createScraps, createTornEdge, drawPieces, drawWrapped, scrapColors, type PaperSize,
 } from './paper';
+import { clearEffects, playLongRip, playRibbon, playRip, playSurprise, throwConfetti, throwScraps, wakeSound } from './unwrap-effects';
 import { useBrowserColor } from './useBrowserColor';
 import styles from './Christmas.module.css';
 
@@ -23,8 +24,9 @@ const OPEN_ON_LIFT = 0.45;
 
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function Present({ present }: { present: ChristmasPresent }) {
-  const { label, pattern, seed, gift } = present;
+/** `name` tells a screen reader which present this is. */
+export function Present({ present, name }: { present: PresentBox; name: string }) {
+  const { pattern, seed, gift } = present;
   const [stage, setStage] = useState<Stage>('wrapped');
   const [ready, setReady] = useState(false);
 
@@ -40,6 +42,9 @@ export function Present({ present }: { present: ChristmasPresent }) {
   const edgeRef = useRef(createTornEdge(seed));
   const scrapsRef = useRef(createScraps(pattern, seed));
   const flightRef = useRef({ time: 0 });
+  /** 0 is a tied bow. 1 is no ribbon. */
+  const tieRef = useRef({ undone: 0 });
+  const tieTweenRef = useRef<gsap.core.Tween | null>(null);
   const tweenRef = useRef<gsap.core.Animation | null>(null);
   const pressRef = useRef<{ pointer: number; x: number; y: number; dragged: boolean } | null>(null);
   const skipClickRef = useRef(false);
@@ -53,8 +58,8 @@ export function Present({ present }: { present: ChristmasPresent }) {
     const frame = { ctx, paper, size: sizeRef.current, tear: tearRef.current, edge: edgeRef.current };
     const { time } = flightRef.current;
     if (time > 0) drawPieces(frame, scrapsRef.current, time);
-    else drawWrapped(frame);
-  }, []);
+    else drawWrapped(frame, pattern, tieRef.current.undone);
+  }, [pattern]);
 
   // Draw the paper again when the size of the present changes. The tear stays.
   useEffect(() => {
@@ -81,6 +86,8 @@ export function Present({ present }: { present: ChristmasPresent }) {
 
   useEffect(() => () => {
     tweenRef.current?.kill();
+    tieTweenRef.current?.kill();
+    clearEffects();
   }, []);
 
   // The pressed control goes away on each change, so move the focus to its replacement.
@@ -92,6 +99,19 @@ export function Present({ present }: { present: ChristmasPresent }) {
     }
   }, [stage]);
 
+  /** Open the bow. The first touch of the paper starts this. */
+  function untie() {
+    if (tieTweenRef.current || tieRef.current.undone >= 1) return;
+    playRibbon();
+    tieTweenRef.current = gsap.to(tieRef.current, { undone: 1, duration: 0.7, ease: 'power1.inOut', onUpdate: draw });
+  }
+
+  /** Small pieces of paper jump from the tear. */
+  function scrapsAt(x: number, y: number, count: number) {
+    const box = boxRef.current?.getBoundingClientRect();
+    if (box) throwScraps(box.left + x * box.width, box.top + y * box.height, scrapColors(pattern), count);
+  }
+
   /** Tear the rest of the paper, then let the pieces go. */
   function open() {
     if (stage !== 'wrapped' || !paperRef.current) return;
@@ -100,20 +120,27 @@ export function Present({ present }: { present: ChristmasPresent }) {
 
     const flight = flightRef.current;
     if (prefersReducedMotion()) {
+      tieRef.current.undone = 1;
       flight.time = 1;
       draw();
       setStage('open');
+      playSurprise();
       return;
     }
 
+    // After a tap, the bow opens before the paper tears.
+    const tapped = tornFraction(tearRef.current) === 0;
+    untie();
     const tear = tearRef.current;
     if (tear.first < 0) tearTo(tear, 0, 0.5);
     const { first, last } = tear;
     const start = { left: first / (tear.heights.length - 1), right: last / (tear.heights.length - 1) };
     const [leftHeight, rightHeight] = [tear.heights[first], tear.heights[last]];
     const rest = { amount: 0 };
+    let scraps = 0;
 
     tweenRef.current = gsap.timeline({ onComplete: () => setStage('open') })
+      .call(playLongRip, undefined, tapped ? 0.5 : 0)
       .to(rest, {
         amount: 1,
         duration: 0.12 + (1 - tornFraction(tear)) * 0.5,
@@ -122,8 +149,16 @@ export function Present({ present }: { present: ChristmasPresent }) {
           const wave = Math.sin(rest.amount * 9) * 0.035;
           tearTo(tear, start.right + (1 - start.right) * rest.amount, rightHeight + wave);
           tearTo(tear, start.left * (1 - rest.amount), leftHeight - wave);
+          scraps += 1;
+          if (scraps % 2) scrapsAt(start.right + (1 - start.right) * rest.amount, rightHeight + wave, 2);
           draw();
         },
+      }, tapped ? 0.5 : 0)
+      .call(() => {
+        const box = boxRef.current?.getBoundingClientRect();
+        if (box) throwConfetti(box, scrapColors(pattern));
+        playSurprise();
+        navigator.vibrate?.([20, 40, 60]);
       })
       .to(flight, { time: 1, duration: 0.95, ease: 'power1.out', onUpdate: draw });
   }
@@ -132,6 +167,9 @@ export function Present({ present }: { present: ChristmasPresent }) {
     tweenRef.current?.kill();
     tearRef.current = createTear();
     flightRef.current.time = 0;
+    tieTweenRef.current?.kill();
+    tieTweenRef.current = null;
+    tieRef.current.undone = 0;
     focusPaperRef.current = true;
     draw();
     setStage('wrapped');
@@ -145,6 +183,7 @@ export function Present({ present }: { present: ChristmasPresent }) {
 
   function onPointerDown(event: PointerEvent<HTMLButtonElement>) {
     if (!event.isPrimary || event.button !== 0) return;
+    wakeSound();
     const [x, y] = toPaper(event);
     pressRef.current = { pointer: event.pointerId, x, y, dragged: false };
     skipClickRef.current = false;
@@ -161,9 +200,17 @@ export function Present({ present }: { present: ChristmasPresent }) {
       skipClickRef.current = true;
       event.currentTarget.setPointerCapture(event.pointerId);
       tearTo(tearRef.current, press.x, press.y);
+      untie();
     }
 
+    const before = tornFraction(tearRef.current);
     tearTo(tearRef.current, x, y);
+    const more = tornFraction(tearRef.current) - before;
+    if (more > 0) {
+      playRip(Math.min(1, more * 14));
+      if (!prefersReducedMotion()) scrapsAt(x, y, Math.min(4, 1 + Math.round(more * 40)));
+      navigator.vibrate?.(6);
+    }
     draw();
     if (tornFraction(tearRef.current) >= OPEN_AT) {
       pressRef.current = null;
@@ -179,6 +226,7 @@ export function Present({ present }: { present: ChristmasPresent }) {
 
   function onClick() {
     // A drag also sends a click. Only a tap or a key opens the present here.
+    wakeSound();
     if (skipClickRef.current) {
       skipClickRef.current = false;
       return;
@@ -192,7 +240,6 @@ export function Present({ present }: { present: ChristmasPresent }) {
         <div ref={giftRef} className={styles.gift} tabIndex={-1} inert={stage !== 'open'}>
           <p>{gift.title}</p>
           {gift.link && <Link className={styles.giftLink} href={gift.link.href}>{gift.link.label}</Link>}
-          {gift.second && <Link className={styles.giftSecond} href={gift.second.href}>{gift.second.label}</Link>}
         </div>
         <canvas
           ref={canvasRef}
@@ -210,7 +257,7 @@ export function Present({ present }: { present: ChristmasPresent }) {
             ref={paperButtonRef}
             type="button"
             className={styles.paperButton}
-            aria-label={`Open the present for ${label}`}
+            aria-label={`Open ${name}`}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerEnd}

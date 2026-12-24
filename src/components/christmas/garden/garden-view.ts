@@ -40,6 +40,8 @@ const VIEWS: Record<PlantId, { middle: number; far: number; shoot?: [middle: num
 const CIRCLE = 5.6;
 const BLADES = 22000;
 const LIGHTS = 130;
+/** The shortest time in which a plant can grow */
+const GROW_SECONDS = 6.5;
 /** A plant that waits for its voice is a small shoot. */
 export const SHOOT = 0.03;
 
@@ -272,7 +274,8 @@ export function createGardenView(canvas: HTMLCanvasElement, hour: number) {
       for (const item of plants) {
         const gap = item.target - item.amount;
         if (Math.abs(gap) > 0.0004) {
-          item.amount += gap * Math.min(1, dt * 1.5);
+          // A short note can end in two seconds. The plant still needs time to grow.
+          item.amount += Math.sign(gap) * Math.min(Math.abs(gap) * Math.min(1, dt * 1.5), dt / GROW_SECONDS);
           item.plant.grow(item.amount);
         }
         if (!calm) item.plant.sway(seconds + item.angle * 3);

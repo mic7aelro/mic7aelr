@@ -2,12 +2,16 @@
 
 export type PaperPattern = 'hearts' | 'flowers' | 'stars' | 'stripes' | 'plaid' | 'confetti';
 
-interface GiftLink {
-  href: string;
-  label: string;
+/** One wrapped box */
+export interface PresentBox {
+  pattern: PaperPattern;
+  /** Seed for the torn edge. Each present tears in its own way. */
+  seed: number;
+  /** `link` opens the gift on its own page. */
+  gift: { title: string; link?: { href: string; label: string } };
 }
 
-export interface ChristmasPresent {
+export interface ChristmasPresent extends PresentBox {
   /** Also the address of the present. Example: /christmas/mom */
   id: string;
   label: string;
@@ -15,16 +19,13 @@ export interface ChristmasPresent {
   names: string[];
   /** The heading above the present. Without it, the heading uses the name that the person entered. */
   greeting?: string;
-  pattern: PaperPattern;
-  /** Seed for the torn edge. Each present tears in its own way. */
-  seed: number;
-  /** `link` opens the gift on its own page. */
-  gift: { title: string; link?: GiftLink; second?: GiftLink };
+  /** Another box for the same person */
+  second?: PresentBox;
 }
 
 const VERSE_JAR = { title: 'A verse jar', link: { href: '/christmas/verse-jar', label: 'Open the jar' } };
 
-const GARDEN = { title: 'A garden that grows', link: { href: '/christmas/garden', label: 'Open the gate' }, second: { href: '/christmas/verse-jar', label: 'Open the verse jar' } };
+const GARDEN = { title: 'A garden that grows', link: { href: '/christmas/garden', label: 'Open the gate' } };
 
 const FLIGHT_DECK = { title: 'Your own flight deck', link: { href: '/christmas/flight-deck', label: 'Climb in' } };
 
@@ -35,6 +36,7 @@ export const CHRISTMAS_PRESENTS: ChristmasPresent[] = [
   },
   {
     id: 'mom', label: 'Mom', greeting: 'Merry Christmas, Mom', pattern: 'flowers', seed: 11, gift: GARDEN,
+    second: { pattern: 'hearts', seed: 73, gift: VERSE_JAR },
     names: ['09huhtbms0y', '19xjo4nnkig', '2gjn49b9ezb', '1tqsbr3rdbe', '1jjubmwuz13', '16sw777bury'],
   },
   {
