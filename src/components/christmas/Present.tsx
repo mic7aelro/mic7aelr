@@ -23,8 +23,8 @@ const OPEN_ON_LIFT = 0.45;
 
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function Present({ present, showLabel = true }: { present: ChristmasPresent; showLabel?: boolean }) {
-  const { id, label, pattern, seed, gift } = present;
+export function Present({ present }: { present: ChristmasPresent }) {
+  const { label, pattern, seed, gift } = present;
   const [stage, setStage] = useState<Stage>('wrapped');
   const [ready, setReady] = useState(false);
 
@@ -187,8 +187,7 @@ export function Present({ present, showLabel = true }: { present: ChristmasPrese
   }
 
   return (
-    <li id={id} className={`${styles.present} ${styles[pattern]}`}>
-      {showLabel && <h2 className={styles.label}>{label}</h2>}
+    <div className={styles[pattern]}>
       <div ref={boxRef} className={styles.box} data-ready={ready} data-stage={stage}>
         <div ref={giftRef} className={styles.gift} tabIndex={-1} inert={stage !== 'open'}>
           <p>{gift.title}</p>
@@ -228,6 +227,6 @@ export function Present({ present, showLabel = true }: { present: ChristmasPrese
           </button>
         )}
       </div>
-    </li>
+    </div>
   );
 }

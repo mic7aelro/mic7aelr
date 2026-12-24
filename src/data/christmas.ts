@@ -1,4 +1,4 @@
-/** The presents on /christmas, in page order. To add a real gift, change `gift` for that person. */
+/** The presents on /christmas. To add a real gift, change `gift` for that person. */
 
 export type PaperPattern = 'hearts' | 'flowers' | 'stars' | 'stripes' | 'plaid' | 'confetti';
 
@@ -6,8 +6,10 @@ export interface ChristmasPresent {
   /** Also the address of the present. Example: /christmas/mom */
   id: string;
   label: string;
-  /** The heading and the link preview of the person's own page. */
-  greeting: string;
+  /** Names that find this present on /christmas. Each one is a hash. The README shows how to add a name. */
+  names: string[];
+  /** The heading above the present. Without it, the heading uses the name that the person entered. */
+  greeting?: string;
   pattern: PaperPattern;
   /** Seed for the torn edge. Each present tears in its own way. */
   seed: number;
@@ -20,12 +22,30 @@ const VERSE_JAR = { title: 'A verse jar', link: { href: '/christmas/verse-jar', 
 const FLIGHT_DECK = { title: 'Your own flight deck', link: { href: '/christmas/flight-deck', label: 'Climb in' } };
 
 export const CHRISTMAS_PRESENTS: ChristmasPresent[] = [
-  { id: 'marla', label: 'Marla', greeting: 'Merry Christmas, Marla', pattern: 'hearts', seed: 29, gift: { title: 'The gift' } },
-  { id: 'mom', label: 'Mom', greeting: 'Merry Christmas, Mom', pattern: 'flowers', seed: 11, gift: VERSE_JAR },
-  { id: 'dad', label: 'Dad', greeting: 'Merry Christmas, Dad', pattern: 'stars', seed: 61, gift: FLIGHT_DECK },
-  { id: 'mel', label: 'Mel', greeting: 'Merry Christmas, Mel', pattern: 'stripes', seed: 17, gift: VERSE_JAR },
-  { id: 'robby', label: 'Robby', greeting: 'Merry Christmas, Robby', pattern: 'plaid', seed: 47, gift: { title: 'The gift' } },
-  { id: 'nieces', label: 'My nieces', greeting: 'Merry Christmas', pattern: 'confetti', seed: 83, gift: { title: 'The gift' } },
+  {
+    id: 'marla', label: 'Marla', greeting: 'Merry Christmas, Marla', pattern: 'hearts', seed: 29, gift: { title: 'The gift' },
+    names: ['1rnsfcqt3ne', '1zu313i42rs'],
+  },
+  {
+    id: 'mom', label: 'Mom', greeting: 'Merry Christmas, Mom', pattern: 'flowers', seed: 11, gift: VERSE_JAR,
+    names: ['09huhtbms0y', '19xjo4nnkig', '2gjn49b9ezb'],
+  },
+  {
+    id: 'dad', label: 'Dad', greeting: 'Merry Christmas, Dad', pattern: 'stars', seed: 61, gift: FLIGHT_DECK,
+    names: ['1uo4fh3xtcf'],
+  },
+  {
+    id: 'mel', label: 'Mel', greeting: 'Merry Christmas, Mel', pattern: 'stripes', seed: 17, gift: VERSE_JAR,
+    names: ['0xsw7jq444e', '1uy7sg2mbsk'],
+  },
+  {
+    id: 'robby', label: 'Robby', greeting: 'Merry Christmas, Robby', pattern: 'plaid', seed: 47, gift: { title: 'The gift' },
+    names: ['1era4xrdf52', '1sbxskdtf0j', '0hhihwqbaaq', '1fkmg6aqlry'],
+  },
+  {
+    id: 'nieces', label: 'My nieces', pattern: 'confetti', seed: 83, gift: { title: 'The gift' },
+    names: ['1hxblpr8sqi', '163vgvxl0ec'],
+  },
 ];
 
 /**

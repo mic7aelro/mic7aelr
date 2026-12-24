@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { Present } from '@/components/christmas/Present';
+import { PresentScene } from '@/components/christmas/PresentScene';
 import styles from '@/components/christmas/Christmas.module.css';
 import { CHRISTMAS_PRESENTS } from '@/data/christmas';
 
@@ -29,14 +29,8 @@ export default async function PersonPage({ params }: PersonPageProps) {
   if (!present) notFound();
 
   return (
-    <main className={`${styles.page} ${styles.personPage}`}>
-      <header className={styles.header}>
-        <h1>{present.greeting}</h1>
-        <p>Drag across the paper to rip it open, or tap it.</p>
-      </header>
-      <ul className={styles.onePresent}>
-        <Present present={present} showLabel={false} />
-      </ul>
+    <main className={styles.page}>
+      <PresentScene present={present} greeting={present.greeting ?? 'Merry Christmas'} />
     </main>
   );
 }
