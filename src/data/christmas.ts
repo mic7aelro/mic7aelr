@@ -2,14 +2,8 @@
 
 export type PaperPattern = 'hearts' | 'flowers' | 'stars' | 'stripes' | 'plaid' | 'confetti';
 
-export interface ChristmasPresent {
-  /** Also the address of the present. Example: /christmas/mom */
-  id: string;
-  label: string;
-  /** Names that find this present on /christmas. Each one is a hash. The README shows how to add a name. */
-  names: string[];
-  /** The heading above the present. Without it, the heading uses the name that the person entered. */
-  greeting?: string;
+/** One wrapped box */
+export interface PresentBox {
   pattern: PaperPattern;
   /** Seed for the torn edge. Each present tears in its own way. */
   seed: number;
@@ -17,7 +11,21 @@ export interface ChristmasPresent {
   gift: { title: string; link?: { href: string; label: string } };
 }
 
+export interface ChristmasPresent extends PresentBox {
+  /** Also the address of the present. Example: /christmas/mom */
+  id: string;
+  label: string;
+  /** Names that find this present on /christmas. Each one is a hash. The README shows how to add a name. */
+  names: string[];
+  /** The heading above the present. Without it, the heading uses the name that the person entered. */
+  greeting?: string;
+  /** Another box for the same person */
+  second?: PresentBox;
+}
+
 const VERSE_JAR = { title: 'A verse jar', link: { href: '/christmas/verse-jar', label: 'Open the jar' } };
+
+const GARDEN = { title: 'A garden that grows', link: { href: '/christmas/garden', label: 'Open the gate' } };
 
 const FLIGHT_DECK = { title: 'Your own flight deck', link: { href: '/christmas/flight-deck', label: 'Climb in' } };
 
@@ -27,7 +35,8 @@ export const CHRISTMAS_PRESENTS: ChristmasPresent[] = [
     names: ['1rnsfcqt3ne', '1zu313i42rs'],
   },
   {
-    id: 'mom', label: 'Mom', greeting: 'Merry Christmas, Mom', pattern: 'flowers', seed: 11, gift: VERSE_JAR,
+    id: 'mom', label: 'Mom', greeting: 'Merry Christmas, Mom', pattern: 'flowers', seed: 11, gift: GARDEN,
+    second: { pattern: 'hearts', seed: 73, gift: VERSE_JAR },
     names: ['09huhtbms0y', '19xjo4nnkig', '2gjn49b9ezb', '1tqsbr3rdbe', '1jjubmwuz13', '16sw777bury'],
   },
   {
@@ -47,6 +56,9 @@ export const CHRISTMAS_PRESENTS: ChristmasPresent[] = [
     names: ['1hxblpr8sqi', '163vgvxl0ec'],
   },
 ];
+
+/** A message from Michael for the ceremony, after Dad wins all four awards. An empty message does not show. */
+export const CEREMONY_MESSAGE = '';
 
 /**
  * Messages from Michael in Dad's flight game. The number is the mission. The message shows after Dad finishes

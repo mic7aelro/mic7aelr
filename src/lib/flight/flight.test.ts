@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AREA, CAMPAIGNS, LEVEL_COUNT, createLevel, type CampaignId } from './levels';
-import { MAX_RANK, SHIPS, buyUpgrade, finishLevel, newSave, parseSave, upgradeCost, type FlightSave, type UpgradeId } from './save';
+import { AWARDS, GIANT_MISSIONS, MAX_RANK, SHIPS, buyUpgrade, hasAward, hasEveryAward, openShips, finishLevel, newSave, parseSave, upgradeCost, type FlightSave, type UpgradeId } from './save';
 import { createFlight, findTarget, flightResult, isEnemy, stepFlight, type FlightInput, type FlightState } from './sim';
 import { songsForMenu, songsForMission } from './playlist';
 import { MAX_PART, readRange } from './range';
@@ -158,6 +158,37 @@ describe('save', () => {
     }
     const good = finishLevel(newSave(), 'jets', 1, 3, 200);
     expect(parseSave(JSON.stringify(good))).toEqual(good);
+  });
+});
+
+describe('awards', () => {
+  const beat = (save: FlightSave, ship: FlightSave['ship'], missions = GIANT_MISSIONS) => missions.reduce(
+    (saved, mission) => finishLevel(saved, ship === 'f16' || ship === 'f14' ? 'jets' : 'space', mission, 2, 10), { ...save, ship },
+  );
+  it('has a giant at the end of each world', () => {
+    expect(GIANT_MISSIONS).toEqual([9, 18, 27, 36, 45]);
+    for (const mission of GIANT_MISSIONS) expect(createLevel('space', mission).goal).toBe('boss');
+  });
+  it('gives an award for all five giants with the same ship', () => {
+    const almost = beat(newSave(), 'f16', [9, 18, 27, 36, 36, 44]);
+    expect(almost.giants.f16).toEqual([9, 18, 27, 36]);
+    expect(hasAward(almost, 'f16')).toBe(false);
+    const done = beat(almost, 'f16', [45]);
+    expect([hasAward(done, 'f16'), hasAward(done, 'f14'), hasEveryAward(done)]).toEqual([true, false, false]);
+  });
+  it('gives nothing for a lost mission', () => {
+    expect(finishLevel(newSave(), 'jets', 9, 0, 10).giants.f16).toEqual([]);
+  });
+  it('opens the secret ship after four awards and the ceremony', () => {
+    const all = AWARDS.reduce((save, { ship }) => beat(save, ship), newSave());
+    expect(hasEveryAward(all)).toBe(true);
+    expect(openShips(all).map(({ id }) => id)).not.toContain('recliner');
+    const winner = { ...all, ceremony: true, ship: 'recliner' as const };
+    expect(openShips(winner)).toHaveLength(5);
+    expect(parseSave(JSON.stringify(winner))).toEqual(winner);
+    // A changed file cannot open the ship early.
+    expect(parseSave(JSON.stringify({ ...newSave(), ceremony: true, ship: 'recliner' })).ship).toBe('f16');
+    expect(parseSave(JSON.stringify({ giants: { f16: [9, 9, 'x', 12], tie: 4 } })).giants).toEqual({ f16: [9], f14: [], awing: [], tie: [] });
   });
 });
 

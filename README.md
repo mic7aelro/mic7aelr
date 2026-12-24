@@ -100,6 +100,16 @@ The `/christmas/verse-jar` route takes any word and gives a Bible verse. It uses
 - `src/lib/verse-match.ts` finds verses for a word. It looks for a theme first, then for the word in the verses. If it finds nothing, it uses a verse that is good on any day.
 - `src/lib/shake.ts` reads the motion of the phone. A phone sends motion data only over HTTPS or from `localhost`.
 
+### Garden
+
+The `/christmas/garden` route holds voice notes for Mom. A plant grows while its note plays, and it stays grown after that. The sky follows the time of day.
+
+- `src/data/garden.ts` lists the notes and their plants.
+- `src/components/christmas/garden/plants.ts` builds the plants, and `garden-view.ts` draws the garden.
+- The recordings stay in the MongoDB bucket `christmas_garden`. They have no passcode, so anyone who has the address of the page can play them.
+
+To upload the recordings, keep them outside this repository. Give each file the id of its note, for example `meal-prayer.m4a`. Then run `node --env-file=.env.local scripts/upload-garden-notes.mjs <folder> --apply`.
+
 ### Flight deck
 
 The `/christmas/flight-deck` route is a flight game. The pilot tilts the phone to steer and presses the screen to shoot. The game works only on a wide screen. Before a mission, the pilot holds the phone in a comfortable way and presses Start. That position is the center of the steering.
@@ -109,7 +119,8 @@ The `/christmas/flight-deck` route is a flight game. The pilot tilts the phone t
 - `src/lib/flight/tilt.ts` turns the angles of the phone into steering and removes the shake of the hand.
 - `src/lib/flight/synth.ts` makes the sounds of the guns and the explosions. The game loads no sound files.
 - `src/components/christmas/flight` draws the ships and the worlds, and plays the sounds. `surfaces.ts` draws the textures, `props.ts` builds the scenery and `sky-bodies.ts` draws the suns and the planets.
-- `FLIGHT_MESSAGES` in `src/data/christmas.ts` holds messages that show after a mission.
+- `FLIGHT_MESSAGES` in `src/data/christmas.ts` holds messages that show after a mission. `CEREMONY_MESSAGE` holds a message for the ceremony.
+- Each of the four ships has an award. The pilot wins it after a win against the giant of every world with that ship. After the fourth award, a ceremony opens a secret ship. `src/lib/flight/save.ts` holds these rules, and `trophy-room.ts` draws the trophy case and the ceremony.
 
 The browser keeps the progress of the game. The songs stay in the MongoDB bucket `christmas_music`. The music needs `MONGODB_URI`. `src/lib/flight/playlist.ts` chooses the songs by their titles. Each ship has its own first song in a mission. Outside a mission, only The Throne Room plays.
 

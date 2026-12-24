@@ -7,6 +7,8 @@ interface ShipSound {
   enemyGun: GunId;
   /** Volume of one shot */
   volume: number;
+  /** The guns play these notes in turn. */
+  tune?: number[];
   engine: { notes: [number, number]; tone: number; air: number; cut: number; focus: number; whine: number; shake: number };
 }
 
@@ -17,6 +19,7 @@ const SHIP_SOUNDS: Record<ShipId, ShipSound> = {
   awing: { gun: 'blaster', enemyGun: 'howler', volume: 0.2, engine: { notes: [92, 138.6], tone: 0.09, air: 0.2, cut: 760, focus: 1.6, whine: 0, shake: 3 } },
   // The two notes do not fit together, so this engine howls.
   tie: { gun: 'howler', enemyGun: 'blaster', volume: 0.22, engine: { notes: [196, 277], tone: 0.1, air: 0.3, cut: 980, focus: 4.5, whine: 0, shake: 22 } },
+  recliner: { gun: 'blaster', enemyGun: 'howler', volume: 0.2, tune: [0.75, 0.945, 1.125, 1.5, 1.125, 0.945], engine: { notes: [55, 82.5], tone: 0.1, air: 0.42, cut: 380, focus: 0.7, whine: 2100, shake: 6 } },
 };
 
 export type SoundName = 'shoot' | 'missile' | 'enemyShoot' | 'hurt' | 'ring' | 'missed' | 'repair' | 'explode' | 'boom' | 'win' | 'count' | 'jump' | 'climb';
@@ -170,7 +173,8 @@ export function createSound() {
         shots += 1;
         // The lasers fire from the left and the right in turn.
         const side = shipSound.gun === 'cannon' ? 0 : (shots % 2 ? 0.3 : -0.3);
-        hit(versions[shots % versions.length], shipSound.volume, { speed: change, side });
+        const speed = shipSound.tune?.[shots % shipSound.tune.length] ?? change;
+        hit(versions[shots % versions.length], shipSound.volume, { speed, side });
       }
       if (name === 'enemyShoot') {
         const versions = gunBuffers(shipSound.enemyGun);

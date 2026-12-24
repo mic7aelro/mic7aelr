@@ -83,7 +83,7 @@ export function createFlight(level: Level, save: Pick<FlightSave, 'ship' | 'rank
   return {
     level,
     time: 0,
-    player: { x: 0, y: 0, vx: 0, vy: 0, hull: maxHull, maxHull, missiles: 2 + save.ranks.missiles, reload: 0, safe: 0 },
+    player: { x: 0, y: 0, vx: 0, vy: 0, hull: maxHull, maxHull, missiles: (save.ship === 'recliner' ? 8 : 2) + save.ranks.missiles, reload: 0, safe: 0 },
     entities: [],
     score: 0,
     credits: 0,

@@ -4,14 +4,13 @@
  * the songs to anyone who has the address. Use this file on the server only.
  */
 
-import { GridFSBucket } from 'mongodb';
 import { cookies } from 'next/headers';
-import { getChristmasDatabase, isChristmasConfigured } from '@/lib/mongodb';
+import { getAudioBucket } from '@/lib/christmas-files';
+import { isChristmasConfigured } from '@/lib/mongodb';
 import { createSessionValue, isSessionValueValid } from '@/lib/ponder-auth';
 
 const COOKIE_NAME = 'flight_music';
 const SESSION_SECONDS = 60 * 60 * 24 * 365;
-const BUCKET = 'christmas_music';
 
 export const getMusicPasscode = () => process.env.DAD_MUSIC_PASSCODE || '';
 export const musicIsConfigured = () => isChristmasConfigured();
@@ -32,6 +31,4 @@ export async function openMusicSession() {
   });
 }
 
-export async function getMusicBucket() {
-  return new GridFSBucket(await getChristmasDatabase(), { bucketName: BUCKET });
-}
+export const getMusicBucket = () => getAudioBucket('christmas_music');

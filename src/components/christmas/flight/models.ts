@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { ShipId } from '@/lib/flight/save';
 import { seededRandom } from '@/lib/paper-tear';
 import { add, block, body, fin, glass, join, label, mirror, paint, plate, tube, type Point } from './build';
+import { recliner } from './recliner';
 import { fit, loft, turned } from './surfaces';
 
 /** Every model points toward -z. All models come from simple shapes, so the game loads no files. */
@@ -24,7 +25,10 @@ function flame(color: string, radius: number, length: number) {
 
 let glowImage: HTMLCanvasElement | null = null;
 
-/** A round light with a soft edge. */
+/**
+ * A round light with a soft edge. Use it only with additive blending. The image has a black background and no
+ * transparent parts, because Safari shows colored dots in parts that are almost transparent.
+ */
 export function glowTexture() {
   if (!glowImage) {
     glowImage = document.createElement('canvas');
@@ -33,10 +37,7 @@ export function glowTexture() {
     const ctx = glowImage.getContext('2d');
     if (ctx) {
       const soft = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-      soft.addColorStop(0, 'rgba(255, 255, 255, 1)');
-      soft.addColorStop(0.18, 'rgba(255, 255, 255, 0.7)');
-      soft.addColorStop(0.45, 'rgba(255, 255, 255, 0.18)');
-      soft.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      for (const [at, light] of [[0, 255], [0.18, 178], [0.45, 46], [0.7, 12], [1, 0]]) soft.addColorStop(at, `rgb(${light}, ${light}, ${light})`);
       ctx.fillStyle = soft;
       ctx.fillRect(0, 0, 128, 128);
     }
@@ -44,7 +45,7 @@ export function glowTexture() {
   return new THREE.CanvasTexture(glowImage);
 }
 
-function engine(group: THREE.Object3D, color: string, x: number, y: number, z: number, radius: number, length: number) {
+export function engine(group: THREE.Object3D, color: string, x: number, y: number, z: number, radius: number, length: number) {
   const fire = new THREE.Group();
   fire.name = 'flame';
   fire.position.set(x, y, z);
@@ -71,7 +72,7 @@ const nozzleMetal = new THREE.MeshStandardMaterial({ color: '#4a4643', roughness
 const petalMetal = new THREE.MeshStandardMaterial({ color: '#2b2927', roughness: 0.5, metalness: 0.7 });
 
 /** An exhaust with metal petals. */
-function nozzle(group: THREE.Object3D, x: number, y: number, z: number, radius: number, length: number) {
+export function nozzle(group: THREE.Object3D, x: number, y: number, z: number, radius: number, length: number) {
   add(group, tube(radius * 1.08, radius * 0.86, length, 40, true), nozzleMetal, [x, y, z]);
   for (let i = 0; i < 16; i += 1) {
     const angle = (i / 16) * Math.PI * 2;
@@ -295,11 +296,14 @@ function tie() {
   return join(ship);
 }
 
-const BUILDERS: Record<ShipId, () => THREE.Group> = { f16: () => f16(), f14: () => f14(), awing, tie };
+const BUILDERS: Record<ShipId, () => THREE.Group> = { f16: () => f16(), f14: () => f14(), awing, tie, recliner: () => recliner() };
 export const createShip = (id: ShipId) => BUILDERS[id]();
 
 /** Color of the shots of each ship. */
-export const SHOT_COLORS: Record<ShipId, string> = { f16: '#ffc36b', f14: '#ffc36b', awing: '#ff4d4d', tie: '#5dff70' };
+export const SHOT_COLORS: Record<ShipId, string> = { f16: '#ffc36b', f14: '#ffc36b', awing: '#ff4d4d', tie: '#5dff70', recliner: '#ffd34d' };
+
+/** The secret ship shoots every color. */
+export const PARTY_COLORS = ['#ff4d4d', '#ffa62e', '#fff04d', '#5dff70', '#4dc3ff', '#c77dff'];
 
 export type EnemyKind = 'drone' | 'hunter' | 'heavy' | 'boss';
 
@@ -540,4 +544,5 @@ export const TRAILS: Record<ShipId, TrailStyle> = {
   f14: { points: [[-2.9, 0.05, 1.5], [2.9, 0.05, 1.5]], color: '#ffffff', width: 0.11, vapor: true },
   awing: { points: [[-0.88, 0.06, 2.6], [0.88, 0.06, 2.6]], color: '#ff7a5c', width: 0.13, vapor: false },
   tie: { points: [[-0.17, 0, 1], [0.17, 0, 1]], color: '#ff5a4a', width: 0.06, vapor: false },
+  recliner: { points: [[-1.02, -0.65, 1.4], [1.02, -0.65, 1.4]], color: '#ffc45a', width: 0.14, vapor: false },
 };

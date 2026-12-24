@@ -107,7 +107,7 @@ export function createCarrier() {
   railing(ship, hull, [[-14.5, 20], [-14.5, -8], [-9.5, -34], [-9.4, -61]], -0.9, 1.6, 0.8);
   for (let z = -56; z < 26; z += 4.5) add(ship, block(0.9, 0.12, 3.6, 0.03), dark, [z < -34 ? 8.1 : 12.4, -0.95, z]);
 
-  const line = (x: number, z: number, width: number, long: number, mat: THREE.Material, turn = 0) => add(ship, new THREE.BoxGeometry(width, 0.02, long), mat, [x, 0.015, z], [0, turn, 0]);
+  const line = (x: number, z: number, width: number, long: number, mat: THREE.Material, turn = 0) => add(ship, wrapSides(new THREE.BoxGeometry(width, 0.02, long)), mat, [x, 0.015, z], [0, turn, 0]);
   for (const x of [-3.4, 3.4]) line(x, -14, 0.2, 92, white);
   for (let z = -58; z < 34; z += 6) line(0, z, 0.24, 3, yellow);
   for (const x of [-7.6, 6.2]) line(x, 6, 0.14, 60, yellow, 0.06);

@@ -122,6 +122,12 @@ export function useMusic(choose: (all: Song[]) => Song[], on: boolean) {
     };
   }, []);
 
+  /** Play the song of this moment from its start. */
+  const restart = useCallback(() => {
+    placesRef.current.clear();
+    if (audioRef.current) audioRef.current.currentTime = 0;
+  }, []);
+
   const unlock = useCallback(async (passcode: string): Promise<string | null> => {
     try {
       const response = await fetch('/api/christmas/music', {
@@ -137,5 +143,5 @@ export function useMusic(choose: (all: Song[]) => Song[], on: boolean) {
     }
   }, [load]);
 
-  return { status, unlock };
+  return { status, unlock, restart };
 }

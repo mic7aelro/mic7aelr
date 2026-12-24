@@ -21,7 +21,7 @@ export function PresentPile() {
         const { pattern, seed } = CHRISTMAS_PRESENTS[i];
         const paper = createPaper(pattern, seed, {
           width: box.clientWidth / shrink, height: box.clientHeight / shrink, scale: scale * shrink,
-        });
+        }, true);
         paper.className = styles.paper;
         Object.assign(paper.style, {
           top: `${-BLEED.top * shrink}px`, left: `${-BLEED.side * shrink}px`, width: `${paper.width / scale}px`, height: `${paper.height / scale}px`,
