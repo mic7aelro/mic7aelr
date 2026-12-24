@@ -1,13 +1,14 @@
 'use client';
 
 import {
-  CaretLeft, CaretRight, DeviceRotate, LockSimple, MusicNotes, Pause, Star,
+  CaretLeft, CaretRight, DeviceRotate, LockSimple, MusicNotes, Pause, Star, Trophy,
 } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
-import { FLIGHT_MESSAGES } from '@/data/christmas';
+import { CEREMONY_MESSAGE, FLIGHT_MESSAGES } from '@/data/christmas';
 import { CAMPAIGNS, LEVELS_PER_SECTOR, LEVEL_COUNT, createLevel, goalText, type CampaignId } from '@/lib/flight/levels';
 import {
-  MAX_RANK, SHIPS, UPGRADES, buyUpgrade, campaignOf, finishLevel, newSave, parseSave, upgradeCost, type FlightSave,
+  AWARDS, GIANT_MISSIONS, MAX_RANK, SHIPS, UPGRADES, buyUpgrade, campaignOf, finishLevel, hasAward, hasEveryAward, newSave, openShips, parseSave,
+  upgradeCost, type FlightSave,
 } from '@/lib/flight/save';
 import { songsForMenu, songsForMission, type Song } from '@/lib/flight/playlist';
 import { createFlight, flightResult, stepFlight, type FlightResult, type FlightState } from '@/lib/flight/sim';
@@ -18,7 +19,7 @@ import { useMusic } from './useMusic';
 import { OUTRO_SECONDS, createFlightView, type FlightView } from './view';
 import styles from './FlightDeck.module.css';
 
-type Screen = 'hangar' | 'missions' | 'upgrades' | 'options' | 'ready' | 'count' | 'flying' | 'paused' | 'result';
+type Screen = 'hangar' | 'missions' | 'upgrades' | 'options' | 'ready' | 'count' | 'flying' | 'paused' | 'result' | 'trophies' | 'ceremony';
 
 const SAVE_KEY = 'flight-deck';
 /** The longest step of the rules, in seconds */
@@ -82,6 +83,10 @@ export function FlightDeck() {
   const [count, setCount] = useState(COUNT_SECONDS);
   const [hud, setHud] = useState<Hud | null>(null);
   const [result, setResult] = useState<FlightResult | null>(null);
+  /** The award that the pilot won in the last mission */
+  const [newAward, setNewAward] = useState<string | null>(null);
+  /** The steps of the ceremony: the walk, the words and the reward */
+  const [ceremonyStep, setCeremonyStep] = useState<'walk' | 'words' | 'reward'>('walk');
   const [notice, setNotice] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [canLock, setCanLock] = useState(false);
@@ -111,6 +116,7 @@ export function FlightDeck() {
   /** The rotation of the picture that gravity showed last */
   const turnRef = useRef<number | null>(null);
   const pressRef = useRef<{ id: number; startX: number; startY: number; x: number; y: number } | null>(null);
+  const ceremonyRef = useRef<{ start: number; gift: number | null }>({ start: 0, gift: null });
   const keysRef = useRef(new Set<string>());
   const missileRef = useRef(false);
   const endRef = useRef<(state: FlightState) => void>(() => {});
@@ -153,7 +159,9 @@ export function FlightDeck() {
       const { campaign: flown, number } = state.level;
       const key = `${flown}-${number}`;
       lossesRef.current[key] = next.won ? 0 : (lossesRef.current[key] ?? 0) + 1;
-      store(finishLevel(saveRef.current, flown, number, next.stars, next.credits));
+      const before = saveRef.current;
+      store(finishLevel(before, flown, number, next.stars, next.credits));
+      setNewAward(AWARDS.find(({ ship }) => !hasAward(before, ship) && hasAward(saveRef.current, ship))?.name ?? null);
       setResult(next);
       go('result');
       soundRef.current?.setEngine(0);
@@ -192,6 +200,15 @@ export function FlightDeck() {
       }
       const state = flightRef.current;
       const current = screenRef.current;
+      if (current === 'trophies') {
+        view.drawTrophies(now / 1000, dt, AWARDS.flatMap(({ ship }) => (hasAward(saveRef.current, ship) ? [ship] : [])));
+        return;
+      }
+      if (current === 'ceremony') {
+        const { start, gift } = ceremonyRef.current;
+        view.drawCeremony(Math.max(0, now - start) / 1000, dt, gift === null ? null : Math.max(0, now - gift) / 1000);
+        return;
+      }
       view.setShip(saveRef.current.ship);
       if (!state || ['hangar', 'missions', 'upgrades', 'options'].includes(current)) {
         // The hangar shows the world of the next mission.
@@ -352,6 +369,14 @@ export function FlightDeck() {
     };
   }, [screen]);
 
+  // The words come after the walk to the stage.
+  useEffect(() => {
+    if (screen !== 'ceremony' || ceremonyStep !== 'walk') return;
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const timer = setTimeout(() => setCeremonyStep('words'), calm ? 1200 : 10500);
+    return () => clearTimeout(timer);
+  }, [ceremonyStep, screen]);
+
   async function start(number: number) {
     // These calls must start in the tap, or the browser refuses them.
     soundRef.current ??= createSound();
@@ -394,9 +419,26 @@ export function FlightDeck() {
   }
 
   function turnShip(step: number) {
-    const index = SHIPS.findIndex(({ id }) => id === save.ship);
-    const next = SHIPS[(index + step + SHIPS.length) % SHIPS.length];
+    const ships = openShips(save);
+    const index = ships.findIndex(({ id }) => id === save.ship);
+    const next = ships[(index + step + ships.length) % ships.length];
     store({ ...save, ship: next.id });
+  }
+
+  function startCeremony() {
+    // The picture needs a moment to build the hall, so the walk starts a little later.
+    ceremonyRef.current = { start: performance.now() + 900, gift: null };
+    setCeremonyStep('walk');
+    flightRef.current = null;
+    music.restart();
+    go('ceremony');
+  }
+
+  function openReward() {
+    ceremonyRef.current.gift = performance.now();
+    setCeremonyStep('reward');
+    store({ ...saveRef.current, ceremony: true });
+    soundRef.current?.play('win');
   }
 
   function onPress(event: PointerEvent<HTMLDivElement>) {
@@ -419,6 +461,7 @@ export function FlightDeck() {
   const ship = SHIPS.find(({ id }) => id === save.ship) ?? SHIPS[0];
   const level = createLevel(campaign, mission);
   const inFlight = screen === 'flying' || screen === 'count';
+  const award = AWARDS.find(({ ship: id }) => id === save.ship);
   const canContinue = Boolean(result?.won) && mission < LEVEL_COUNT;
 
   if (failed) {
@@ -456,6 +499,7 @@ export function FlightDeck() {
             <nav className={styles.links} aria-label="Flight deck">
               <button type="button" onClick={() => go('missions')}>Missions</button>
               <button type="button" onClick={() => go('upgrades')}>Upgrades</button>
+              <button type="button" onClick={() => go('trophies')}>Trophies</button>
               <button type="button" onClick={() => go('options')}>Options</button>
             </nav>
           </div>
@@ -518,6 +562,49 @@ export function FlightDeck() {
             })}
           </ul>
         </Panel>
+      )}
+
+      {screen === 'trophies' && (
+        <div className={styles.trophies}>
+          <header>
+            <button type="button" className={styles.iconButton} onClick={() => go('hangar')} aria-label="Back to the hangar"><CaretLeft /></button>
+            <h2>Trophy case</h2>
+            {hasEveryAward(save)
+              ? <button type="button" className={styles.buy} onClick={startCeremony}>{save.ceremony ? 'Watch the ceremony' : 'Go to your ceremony'}</button>
+              : <p>Win all four for a secret reward</p>}
+          </header>
+          <ul>
+            {AWARDS.map(({ ship: id, name }) => {
+              const count = save.giants[id].length;
+              return (
+                <li key={id} data-won={hasAward(save, id)}>
+                  <h3>{name}</h3>
+                  <p className={styles.giants} aria-hidden="true">{GIANT_MISSIONS.map((n) => <Trophy key={n} weight={save.giants[id].includes(n) ? 'fill' : 'regular'} />)}</p>
+                  <p>{hasAward(save, id) ? 'All giants beaten' : `${count} of ${GIANT_MISSIONS.length} giants`}</p>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
+      {screen === 'ceremony' && (
+        <div className={styles.ceremony} data-step={ceremonyStep}>
+          {ceremonyStep === 'words' && (
+            <div role="status">
+              <h2>You won all four awards, Dad</h2>
+              {CEREMONY_MESSAGE && <blockquote>{CEREMONY_MESSAGE}</blockquote>}
+              <button type="button" className={styles.primary} onClick={openReward}>Open your reward</button>
+            </div>
+          )}
+          {ceremonyStep === 'reward' && (
+            <div role="status">
+              <h2>The Recliner is yours</h2>
+              <p>Your secret ship shoots every color and launches hot dogs.</p>
+              <button type="button" className={styles.primary} onClick={() => { store({ ...saveRef.current, ship: 'recliner' }); go('hangar'); }}>Take a seat</button>
+            </div>
+          )}
+        </div>
       )}
 
       {screen === 'options' && (
@@ -609,11 +696,19 @@ export function FlightDeck() {
 
       {screen === 'result' && result && (
         <div className={styles.dialog} role="dialog" aria-label="Mission result">
-          <h2>{result.won ? (mission === LEVEL_COUNT ? 'You finished the campaign' : 'Mission complete') : 'Try again'}</h2>
+          <h2>{newAward ? `You won the ${newAward}` : result.won ? (mission === LEVEL_COUNT ? 'You finished the campaign' : 'Mission complete') : 'Try again'}</h2>
           {result.won && <p className={styles.stars} aria-label={`${result.stars} of 3 stars`}><Stars count={result.stars} /></p>}
           <p>{result.credits} credits earned{result.won ? '' : '. The next try has more armor'}.</p>
+          {result.won && !newAward && award && GIANT_MISSIONS.includes(mission) && (
+            <p>{save.giants[award.ship].length} of {GIANT_MISSIONS.length} giants beaten for the {award.name}</p>
+          )}
+          {newAward && (
+            <button type="button" className={styles.primary} onClick={hasEveryAward(save) ? startCeremony : () => { leave(); go('trophies'); }}>
+              {hasEveryAward(save) ? 'Go to your ceremony' : 'See your trophy'}
+            </button>
+          )}
           {result.won && FLIGHT_MESSAGES[campaign][mission] && <blockquote>{FLIGHT_MESSAGES[campaign][mission]}</blockquote>}
-          <button type="button" className={styles.primary} onClick={() => void start(canContinue ? mission + 1 : mission)}>
+          <button type="button" className={newAward ? styles.secondary : styles.primary} onClick={() => void start(canContinue ? mission + 1 : mission)}>
             {canContinue ? `Fly mission ${mission + 1}` : 'Fly again'}
           </button>
           <button type="button" className={styles.secondary} onClick={leave}>Hangar</button>

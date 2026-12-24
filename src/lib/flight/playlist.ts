@@ -9,6 +9,7 @@ const SHIP_SONGS: Record<string, RegExp[]> = {
   f14: [/mighty/i, /danger/i],
   awing: [/asteroid/i, /imperial/i],
   tie: [/imperial/i, /asteroid/i],
+  recliner: [/danger/i, /asteroid/i, /mighty/i, /imperial/i],
 };
 const SECTOR_SONGS: Record<string, RegExp[]> = { asteroids: [/asteroid/i], deathstar: [/imperial/i] };
 

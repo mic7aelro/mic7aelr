@@ -5,7 +5,7 @@ import { type Point } from './build';
 
 /** Detailed surfaces for the world: stone, plaster, decks, bark and leaves. The game draws every image itself. */
 
-type Kind = 'plaster' | 'rock' | 'deck' | 'hull' | 'bark' | 'ice';
+type Kind = 'plaster' | 'rock' | 'deck' | 'hull' | 'bark' | 'ice' | 'leather';
 type Card = 'pine' | 'palm' | 'fern' | 'wake';
 
 const SIZE = 1024;
@@ -242,6 +242,16 @@ const DRAW: Record<Kind, Draw> = {
       for (const ctx of [c, h]) ctx.fillRect(x, y, wide, tall);
     }
     cloud(c, 22, 34, '#5a7040', 0.26);
+  },
+  leather(c, h, random) {
+    c.fillStyle = '#ece6e0';
+    c.fillRect(0, 0, SIZE, SIZE);
+    cloud(c, 5, 63, '#3a2012', 0.32);
+    cloud(c, 26, 64, '#fff4e4', 0.22);
+    cloud(c, 256, 65, '#2c1a10', 0.2);
+    cloud(h, 150, 66, '#000000', 0.55);
+    cloud(h, 256, 67, '#ffffff', 0.35);
+    cracks([[c, 'rgba(48, 26, 14, 0.3)'], [h, 'rgba(0, 0, 0, 0.6)']], 90, random, { length: 9, step: 9, width: 1.4 });
   },
   ice(c, h, random) {
     c.fillStyle = '#f0f8fc';

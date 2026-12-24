@@ -48,6 +48,9 @@ export const CHRISTMAS_PRESENTS: ChristmasPresent[] = [
   },
 ];
 
+/** A message from Michael for the ceremony, after Dad wins all four awards. An empty message does not show. */
+export const CEREMONY_MESSAGE = '';
+
 /**
  * Messages from Michael in Dad's flight game. The number is the mission. The message shows after Dad finishes
  * the mission. Example: jets: { 1: 'Good flying, Dad.' }

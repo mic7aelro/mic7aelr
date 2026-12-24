@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { SectorId } from '@/lib/flight/levels';
-import { campaignOf, type ShipId } from '@/lib/flight/save';
+import { campaignOf, type AwardShip, type ShipId } from '@/lib/flight/save';
 import { findTarget, isEnemy, type Entity, type FlightState } from '@/lib/flight/sim';
-import { SHOT_COLORS, TRAILS, createEnemy, createMissile, createRepair, createShip, glowTexture, type EnemyKind } from './models';
+import { PARTY_COLORS, SHOT_COLORS, TRAILS, createEnemy, createMissile, createRepair, createShip, glowTexture, type EnemyKind } from './models';
 import { createCarrier } from './props';
+import { hotDog } from './recliner';
 import { surface, wrapSides } from './surfaces';
+import { createCeremony, createTrophyRoom } from './trophy-room';
 import { createWorld } from './worlds';
 
 const PARTICLES = 420;
@@ -257,7 +259,9 @@ export function createFlightView(canvas: HTMLCanvasElement) {
   const shotMaterials = Object.fromEntries(
     Object.entries(SHOT_COLORS).map(([id, color]) => [id, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.62, depthWrite: false, fog: false, toneMapped: false })]),
   ) as Record<ShipId, THREE.MeshBasicMaterial>;
+  const partyMaterials = PARTY_COLORS.map((color) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7, depthWrite: false, fog: false, toneMapped: false }));
   const missileModel = createMissile();
+  const snackModel = hotDog();
   const ringShape = new THREE.TorusGeometry(1, 0.05, 14, 80);
   const ringMaterial = new THREE.MeshBasicMaterial({ color: '#ffd27a' });
   const nextRingMaterial = new THREE.MeshBasicMaterial({ color: '#ffffff' });
@@ -347,7 +351,7 @@ export function createFlightView(canvas: HTMLCanvasElement) {
     if (kind === 'drone' || kind === 'hunter' || kind === 'heavy' || kind === 'boss') return enemyModel(kind);
     if (kind === 'shot') {
       const shot = new THREE.Group();
-      shot.add(new THREE.Mesh(shotShape, shotCore), new THREE.Mesh(shotGlowShape, shotMaterials[shipId ?? 'f16']));
+      shot.add(new THREE.Mesh(shotShape, shotCore), new THREE.Mesh(shotGlowShape, shipId === 'recliner' ? partyMaterials[entity.id % partyMaterials.length] : shotMaterials[shipId ?? 'f16']));
       return shot;
     }
     if (kind === 'bolt') {
@@ -356,7 +360,7 @@ export function createFlightView(canvas: HTMLCanvasElement) {
       bolt.add(new THREE.Mesh(boltShape, boltMaterial), new THREE.Mesh(boltGlowShape, boltColor), new THREE.Mesh(boltGlowShape, boltGlow));
       return bolt;
     }
-    if (kind === 'missile') return missileModel.clone();
+    if (kind === 'missile') return (shipId === 'recliner' ? snackModel : missileModel).clone();
     const mesh = kind === 'ring' ? new THREE.Mesh(ringShape, ringMaterial)
       : kind === 'repair' ? repairModel.clone()
         : new THREE.Mesh(rockShapes[entity.id % rockShapes.length], rockMaterial);
@@ -399,11 +403,17 @@ export function createFlightView(canvas: HTMLCanvasElement) {
     camera.aspect = width / height;
     camera.fov = camera.aspect > 1.5 ? 54 : 62;
     camera.updateProjectionMatrix();
+    trophyRoom?.resize(width, height);
+    ceremony?.resize(width, height);
   }
 
-  function render(dt: number) {
-    moveSun();
-    renderer.render(scene, camera);
+  // The view builds these rooms only when the pilot opens them.
+  let trophyRoom: ReturnType<typeof createTrophyRoom> | null = null;
+  let ceremony: ReturnType<typeof createCeremony> | null = null;
+
+  function render(dt: number, room?: { scene: THREE.Scene; camera: THREE.Camera }) {
+    if (!room) moveSun();
+    renderer.render(room?.scene ?? scene, room?.camera ?? camera);
     // About 38 pictures each second is the limit for smooth flight.
     slowFrames = dt > 0.026 && dt < 0.09 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
     if (slowFrames > 45 && sharpness > 1) {
@@ -464,6 +474,25 @@ export function createFlightView(canvas: HTMLCanvasElement) {
       bank = 0;
       nose = 0;
       carrier.visible = ['pacific', 'gulf', 'storm'].includes(level.sector);
+    },
+
+    drawTrophies(time: number, dt: number, earned: AwardShip[]) {
+      if (!trophyRoom) {
+        trophyRoom = createTrophyRoom(renderer);
+        trophyRoom.resize(size.width, size.height);
+      }
+      trophyRoom.draw(time, earned, calm);
+      render(dt, trophyRoom);
+    },
+
+    /** `time` and `gift` are seconds since the ceremony and the reward started. */
+    drawCeremony(time: number, dt: number, gift: number | null) {
+      if (!ceremony) {
+        ceremony = createCeremony(renderer);
+        ceremony.resize(size.width, size.height);
+      }
+      ceremony.draw(time, gift, calm);
+      render(dt, ceremony);
     },
 
     drawHangar(time: number, dt: number) {
@@ -602,13 +631,19 @@ export function createFlightView(canvas: HTMLCanvasElement) {
     dispose() {
       clearModels();
       disposeTree(scene);
+      for (const room of [trophyRoom, ceremony]) {
+        if (!room) continue;
+        disposeTree(room.scene);
+        room.scene.environment?.dispose();
+      }
       for (const model of enemyModels.values()) disposeTree(model);
       for (const item of [
         shotShape, shotGlowShape, shotCore, boltShape, boltGlowShape, boltGlow, boltColor, ringShape, ...rockShapes, boltMaterial, ringMaterial,
-        nextRingMaterial, rockMaterial.map, rockMaterial.bumpMap, rockMaterial, ...Object.values(shotMaterials),
+        nextRingMaterial, rockMaterial.map, rockMaterial.bumpMap, rockMaterial, ...Object.values(shotMaterials), ...partyMaterials,
       ]) item?.dispose();
       disposeTree(repairModel);
       disposeTree(missileModel);
+      disposeTree(snackModel);
       reflections?.dispose();
       environment.dispose();
       renderer.dispose();

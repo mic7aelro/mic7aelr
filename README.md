@@ -109,7 +109,8 @@ The `/christmas/flight-deck` route is a flight game. The pilot tilts the phone t
 - `src/lib/flight/tilt.ts` turns the angles of the phone into steering and removes the shake of the hand.
 - `src/lib/flight/synth.ts` makes the sounds of the guns and the explosions. The game loads no sound files.
 - `src/components/christmas/flight` draws the ships and the worlds, and plays the sounds. `surfaces.ts` draws the textures, `props.ts` builds the scenery and `sky-bodies.ts` draws the suns and the planets.
-- `FLIGHT_MESSAGES` in `src/data/christmas.ts` holds messages that show after a mission.
+- `FLIGHT_MESSAGES` in `src/data/christmas.ts` holds messages that show after a mission. `CEREMONY_MESSAGE` holds a message for the ceremony.
+- Each of the four ships has an award. The pilot wins it after a win against the giant of every world with that ship. After the fourth award, a ceremony opens a secret ship. `src/lib/flight/save.ts` holds these rules, and `trophy-room.ts` draws the trophy case and the ceremony.
 
 The browser keeps the progress of the game. The songs stay in the MongoDB bucket `christmas_music`. The music needs `MONGODB_URI`. `src/lib/flight/playlist.ts` chooses the songs by their titles. Each ship has its own first song in a mission. Outside a mission, only The Throne Room plays.
 

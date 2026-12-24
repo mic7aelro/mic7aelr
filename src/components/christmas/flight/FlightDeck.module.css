@@ -118,7 +118,7 @@
 }
 
 .shipRow h2 {
-  font-size: 2.3rem;
+  font-size: clamp(1.6rem, 4.6vw, 2.3rem);
   font-weight: 700;
 }
 
@@ -166,6 +166,7 @@
 
 .links {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   margin-top: 0.3rem;
 }
@@ -353,6 +354,113 @@
   font: inherit;
   user-select: text;
   -webkit-user-select: text;
+}
+
+/* Each trophy in the 3D picture stands above one of these four columns. */
+.trophies {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.trophies header {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: max(0.7rem, env(safe-area-inset-top)) var(--edge) 0;
+}
+
+.trophies header .iconButton {
+  margin-left: -0.8rem;
+}
+
+.trophies header .buy {
+  width: auto;
+  padding-inline: 1.3rem;
+  white-space: nowrap;
+}
+
+.trophies h2 {
+  flex: 1;
+  font-size: 1.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.trophies ul {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding-bottom: max(0.8rem, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, rgb(4 10 8 / 0.75) 30%);
+  list-style: none;
+  text-align: center;
+}
+
+.trophies li {
+  padding-inline: 0.3rem;
+  color: rgb(255 255 255 / 0.82);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.trophies li h3 {
+  color: #ffffff;
+  font-size: clamp(0.95rem, 2vw, 1.3rem);
+  font-weight: 700;
+}
+
+.giants {
+  display: flex;
+  justify-content: center;
+  gap: 0.2rem;
+  margin-block: 0.25rem;
+  font-size: clamp(0.95rem, 2vw, 1.25rem);
+}
+
+.trophies li[data-won='true'] .giants {
+  color: var(--accent);
+}
+
+.ceremony {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-items: end;
+  padding: 1rem var(--edge) max(1rem, env(safe-area-inset-bottom));
+  text-align: center;
+}
+
+.ceremony > div {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  margin: 0 calc(var(--edge) * -1) calc(max(1rem, env(safe-area-inset-bottom)) * -1);
+  padding: 3.5rem var(--edge) max(1rem, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, rgb(8 6 4 / 0.82) 45%);
+}
+
+.ceremony h2 {
+  font-size: clamp(1.5rem, 4vw, 2.6rem);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.ceremony blockquote {
+  max-width: 34rem;
+  font-size: 1.15rem;
+  line-height: 1.45;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ceremony > div {
+    animation: words-arrive 0.8s ease backwards;
+  }
+
+  @keyframes words-arrive {
+    from { opacity: 0; }
+  }
 }
 
 /* In flight */
