@@ -40,7 +40,7 @@ export const CHRISTMAS_PRESENTS: ChristmasPresent[] = [
   },
   {
     id: 'robby', label: 'Robby', greeting: 'Merry Christmas, Robby', pattern: 'plaid', seed: 47, gift: { title: 'The gift' },
-    names: ['1era4xrdf52', '1sbxskdtf0j', '0hhihwqbaaq'],
+    names: ['1era4xrdf52', '1sbxskdtf0j', '0hhihwqbaaq', '1fkmg6aqlry'],
   },
   {
     id: 'nieces', label: 'My nieces', pattern: 'confetti', seed: 83, gift: { title: 'The gift' },
