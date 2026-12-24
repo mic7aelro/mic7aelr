@@ -27,6 +27,8 @@ const VERSE_JAR = { title: 'A verse jar', link: { href: '/christmas/verse-jar', 
 
 const GARDEN = { title: 'A garden that grows', link: { href: '/christmas/garden', label: 'Open the gate' } };
 
+const JETS_GRID = { title: 'Your own Jets grid', link: { href: '/christmas/jets-grid', label: 'Take the field' } };
+
 const FLIGHT_DECK = { title: 'Your own flight deck', link: { href: '/christmas/flight-deck', label: 'Climb in' } };
 
 export const CHRISTMAS_PRESENTS: ChristmasPresent[] = [
@@ -48,7 +50,7 @@ export const CHRISTMAS_PRESENTS: ChristmasPresent[] = [
     names: ['0xsw7jq444e', '1uy7sg2mbsk'],
   },
   {
-    id: 'robby', label: 'Robby', greeting: 'Merry Christmas, Robby', pattern: 'plaid', seed: 47, gift: { title: 'The gift' },
+    id: 'robby', label: 'Robby', greeting: 'Merry Christmas, Robby', pattern: 'plaid', seed: 47, gift: JETS_GRID,
     names: ['1era4xrdf52', '1sbxskdtf0j', '0hhihwqbaaq', '1fkmg6aqlry'],
   },
   {
@@ -56,6 +58,9 @@ export const CHRISTMAS_PRESENTS: ChristmasPresent[] = [
     names: ['1hxblpr8sqi', '163vgvxl0ec'],
   },
 ];
+
+/** A message from Michael for Robby. It shows after a perfect grid. An empty message does not show. */
+export const JETS_MESSAGE = '';
 
 /** A message from Michael for the ceremony, after Dad wins all four awards. An empty message does not show. */
 export const CEREMONY_MESSAGE = '';
