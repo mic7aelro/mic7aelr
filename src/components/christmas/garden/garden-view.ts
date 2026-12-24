@@ -161,7 +161,8 @@ export function createGardenView(canvas: HTMLCanvasElement, hour: number) {
     const [x, z] = [Math.cos(angle) * far, Math.sin(angle) * far];
     pose.position.set(x, rise(x, z) - 0.01, z);
     pose.rotation.set(0, random() * 6.283, 0);
-    pose.scale.set(1, 0.55 + random() * 0.85, 1);
+    // The grass gets short near the end of the garden, so no edge shows.
+    pose.scale.set(1, (0.55 + random() * 0.85) * Math.min(1, 0.08 + (11.5 - far) / 4), 1);
     pose.updateMatrix();
     grass.setMatrixAt(i, pose.matrix);
     grass.setColorAt(i, green.clone().lerp(warm, random() ** 2 * 0.8));
@@ -297,8 +298,10 @@ export function createGardenView(canvas: HTMLCanvasElement, hour: number) {
       const close = enter * enter * (3 - 2 * enter);
       const turn = calm ? 0.35 : seconds * 0.035;
       const away = camera.aspect > 0.8 ? 18 : 28;
-      wide.set(Math.sin(turn) * away, camera.aspect > 0.8 ? 9 : 10, Math.cos(turn) * away);
-      deep.set(0, camera.aspect > 0.8 ? -1.6 : -6, 0);
+      // On a wide screen, the camera is low, so the hills and the sky show.
+      const isLow = camera.aspect > 1.05;
+      wide.set(Math.sin(turn) * away, isLow ? 5.2 : camera.aspect > 0.8 ? 9 : 10, Math.cos(turn) * away);
+      deep.set(0, isLow ? 0.35 : camera.aspect > 0.8 ? -1.6 : -6, 0);
       // The plants on the other side of the circle would be in front of the camera.
       for (const item of plants) {
         item.place.visible = close < 0.6 || Math.cos(item.angle - angle) > -0.5;
