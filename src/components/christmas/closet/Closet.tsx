@@ -4,6 +4,7 @@ import { ArrowSquareOut, Check, Plus, X } from '@phosphor-icons/react';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { isShelf, readShopLink, SHELVES, type Shelf } from '@/lib/shop-link';
 import type { Picture } from './closet-store';
+import { Shops } from './Shops';
 import styles from './Closet.module.css';
 
 /** A link of a shop that does not share its photos. The next screenshot belongs to it. */
@@ -120,6 +121,7 @@ export function Closet({ items, looks, chosen, addressOf, message, waiting, read
             </label>
           )}
         </form>
+        <Shops />
 
         <section className={styles.looks} aria-label="My looks">
           <h3>My looks{looks.length > 0 && <span>{looks.length}</span>}</h3>

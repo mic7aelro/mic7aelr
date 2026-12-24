@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readShopLink, readShopPage, shopName } from './shop-link';
+import { readShopLink, readShopPage, shopName, SHOPS } from './shop-link';
 import { fetchPublic, isPublicAddress } from './public-fetch';
 
 const page = new URL('https://shop.example.com/products/dress');
@@ -16,6 +16,9 @@ describe('shop links', () => {
     expect(shopName(new URL('https://www.zara.com/x'))).toBe('Zara');
     expect(shopName(new URL('https://us.princesspolly.com/x'), 'Princess Polly')).toBe('Princess Polly');
     expect(shopName(new URL('https://www2.hm.com/x'))).toBe('HM');
+    expect(shopName(new URL('https://www.nike.com/t/x'), 'Nike.com')).toBe('Nike');
+    expect(shopName(new URL('https://oldnavy.gap.com/x'))).toBe('Old Navy');
+    expect(new Set(SHOPS.map(({ host }) => host)).size).toBe(SHOPS.length);
   });
   it('reads the name and the photos of a product', () => {
     const html = `<title>Page</title><meta property="og:image" content="http://cdn.example.com/a.jpg?width=100&amp;v=2"><meta content='/b.jpg' property='og:image'><meta property="og:site_name" content="Shop">

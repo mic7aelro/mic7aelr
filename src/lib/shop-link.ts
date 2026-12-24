@@ -38,13 +38,39 @@ export function readShopLink(text: unknown): URL | null {
   }
 }
 
+/**
+ * Shops that gave a photo to the live site on 2026-12-24. A shop can change this at any time.
+ * The logos come from the public servers of the shops and of Wikimedia, so this repository holds no logos.
+ * `ratio` is the width of the logo divided by its height.
+ */
+export const SHOPS = [
+  { name: 'Gap', host: 'gap.com', logo: 'https://www.gap.com/Asset_Archive/GPWeb/content/0030/015/725/assets/logo/logo_gap--light.svg', ratio: 1.34 },
+  { name: 'Reformation', host: 'thereformation.com', logo: 'https://www.thereformation.com/on/demandware.static/Sites-reformation-us-Site/-/default/dw58c35c8f/images/logo-footer.svg', ratio: 7.44 },
+  { name: 'Nike', host: 'nike.com', logo: 'https://upload.wikimedia.org/wikipedia/commons/a/a6/Logo_NIKE.svg', ratio: 2.81 },
+  { name: 'Steve Madden', host: 'stevemadden.com', logo: 'https://upload.wikimedia.org/wikipedia/commons/f/f9/Steve_Madden_logo.svg', ratio: 6.47 },
+  { name: 'Alo Yoga', host: 'aloyoga.com', logo: 'https://upload.wikimedia.org/wikipedia/commons/2/29/Alo_Yoga_logo.svg', ratio: 1.47 },
+  { name: 'Tory Burch', host: 'toryburch.com', logo: 'https://upload.wikimedia.org/wikipedia/commons/5/51/Tory_Burch_logo.svg', ratio: 4.56 },
+  { name: 'Old Navy', host: 'oldnavy.gap.com', logo: 'https://upload.wikimedia.org/wikipedia/commons/8/8e/Old_Navy_logo.svg', ratio: 5.89 },
+  { name: 'Lulus', host: 'lulus.com', logo: 'https://www.lulus.com/image/upload/v1783526140/prd/images/luluserv/logos/lulus-logo-30years.svg', ratio: 2.52 },
+  { name: 'Shopbop', host: 'shopbop.com', logo: 'https://m.media-amazon.com/images/G/01/Shopbop/p/pcs/shopbop/media/3/images/logos/rebrand_shopbop_logo_2x_1-3.png', ratio: 4.02 },
+  { name: 'Athleta', host: 'athleta.gap.com', logo: 'https://upload.wikimedia.org/wikipedia/commons/e/e9/Athleta_logo.svg', ratio: 6.56 },
+  { name: 'Princess Polly', host: 'princesspolly.com', logo: 'https://us.princesspolly.com/cdn/shop/files/logo-2024_6.svg', ratio: 7.5 },
+  { name: 'Edikted', host: 'edikted.com', logo: 'https://edikted.com/cdn/shop/files/logo_light.svg', ratio: 3.94 },
+  { name: 'Forever 21', host: 'forever21.com', logo: 'https://upload.wikimedia.org/wikipedia/commons/a/ae/Forever_21_logo.svg', ratio: 5.98 },
+  { name: 'Brandy Melville', host: 'brandymelvilleusa.com', logo: 'https://cdn.shopify.com/s/files/1/0455/9827/7796/files/Brandy_melville_US_logo.svg', ratio: 7.89 },
+  { name: 'White Fox', host: 'whitefoxboutique.com', logo: 'https://cdn.shopify.com/s/files/1/0263/6018/4892/files/White-logo-whitefox.png', ratio: 9.3 },
+  { name: "Rothy's", host: 'rothys.com', logo: 'https://rothys.com/cdn/shop/files/Rothy_s-Logo.svg', ratio: 6.92 },
+] as const;
+
 const COUNTRY = /^(?:www\d?|us|uk|ca|m|shop|store|en)\./;
 /** A short name for a shop, for example Zara */
 export function shopName(url: URL, given = '') {
-  // A page can give the correct name of its shop.
-  if (given.length > 1 && given.length <= 24) return given;
   let host = url.hostname.toLowerCase();
   while (COUNTRY.test(host) && host.split('.').length > 2) host = host.replace(COUNTRY, '');
+  const known = SHOPS.find((shop) => shop.host === host);
+  if (known) return known.name;
+  // A page can give the correct name of its shop.
+  if (given.length > 1 && given.length <= 24) return given;
   const [name] = host.split('.');
   return name.length <= 3 ? name.toUpperCase() : name[0].toUpperCase() + name.slice(1);
 }
