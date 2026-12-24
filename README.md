@@ -128,7 +128,9 @@ The `/christmas/fitting-room` route is a fitting room for Marla. She adds a phot
 - The closet stores looks and pieces on shelves in the same browser. A piece can come from a screenshot or from a shop link.
 - `src/app/api/christmas/closet/link/route.ts` reads a shop link. It loads the page and up to six photos, then Jev chooses the best photo and the shelf. Without `TYPESAFE_API_KEY`, the first photo is the choice. The server sends only shop photos to Jev, never a photo of Marla.
 - The closet shows the logos of the shops that work with a link. `SHOPS` in `src/lib/shop-link.ts` holds the list. Test a shop on the live site before you add it, because some shops refuse only the live server. The logos come from public servers, so this repository holds no shop logos. If a logo does not load, the name of the shop shows.
-- Many shops, for example Zara, refuse to share a page with a server. The closet then keeps the link and asks for a screenshot.
+- Many shops refuse to share a page with a server. The closet then keeps the link and asks for a screenshot.
+- Zara refuses its pages, but its photo server answers. On an iPhone, hold the photo, tap Copy, then tap Paste in the closet. The clipboard gives the address of the photo.
+- For Revolve and Coach, `photosOfCode` makes the photo address from the item code in the link. A Coach link has a color code only after a person chooses a color.
 - `src/lib/public-fetch.ts` connects only to public servers.
 - `src/lib/closet.ts` holds the instructions for the model. `src/app/api/christmas/closet/route.ts` holds the models and the daily limit.
 - The project needs no AI key, because Vercel gives each request a token. The free credit of the AI Gateway starts after you add a credit card in the Vercel dashboard. When the free credit ends, the fitting room shows a message.

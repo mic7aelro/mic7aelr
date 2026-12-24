@@ -3,7 +3,7 @@
 import { Camera, Check, CoatHanger, DownloadSimple, Plus } from '@phosphor-icons/react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { MOST_ITEMS } from '@/lib/closet';
-import { readShopLink, type Shelf, type ShopItem } from '@/lib/shop-link';
+import { isPhotoLink, readShopLink, shopName, type Shelf, type ShopItem } from '@/lib/shop-link';
 import { BackLink } from '../BackLink';
 import { useBrowserColor } from '../useBrowserColor';
 import { Closet, type WaitingLink } from './Closet';
@@ -111,6 +111,9 @@ export function FittingRoom() {
   /** Read a shop page on the server. The value is true when the item hangs in the closet. */
   const addLink = useCallback(async (text: string) => {
     const link = readShopLink(text);
+    // A copied photo belongs to the link that came before it from the same shop.
+    const photo = link !== null && isPhotoLink(link);
+    const page = !photo ? link?.href : waiting?.shop === shopName(link) ? waiting.link : undefined;
     setWaiting(null);
     if (!link) {
       setProblem('That is not a shop link. Copy the link of one item.');
@@ -127,7 +130,7 @@ export function FittingRoom() {
         return false;
       }
       const image = await (await fetch(data.image)).blob();
-      const item: Picture = { id: newId(), kind: 'item', at: Date.now(), image, shelf: data.shelf ?? undefined, title: data.title || undefined, shop: data.shop, link: link.href };
+      const item: Picture = { id: newId(), kind: 'item', at: Date.now(), image, shelf: data.shelf ?? undefined, title: data.title || undefined, shop: data.shop, link: page };
       await add(item);
       return true;
     } catch {
@@ -136,7 +139,7 @@ export function FittingRoom() {
     } finally {
       setReading(false);
     }
-  }, [add]);
+  }, [add, waiting]);
 
   // On a computer, a screenshot or a link can come from the clipboard.
   useEffect(() => {
