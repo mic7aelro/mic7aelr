@@ -15,12 +15,12 @@ export interface Tier {
 
 /** From the most common to the most rare */
 export const TIERS: Tier[] = [
-  { id: 'gold', name: 'Gold', overall: [70, 79], below: Infinity },
-  { id: 'amethyst', name: 'Amethyst', overall: [80, 84], below: 0.2 },
-  { id: 'diamond', name: 'Diamond', overall: [85, 89], below: 0.08 },
-  { id: 'pink', name: 'Pink Diamond', overall: [90, 93], below: 0.04 },
-  { id: 'opal', name: 'Galaxy Opal', overall: [94, 96], below: 0.02 },
-  { id: 'dark', name: 'Dark Matter', overall: [97, 98], below: 0.01 },
+  { id: 'gold', name: 'Gold', overall: [70, 84], below: Infinity },
+  { id: 'amethyst', name: 'Amethyst', overall: [85, 91], below: 0.2 },
+  { id: 'diamond', name: 'Diamond', overall: [92, 94], below: 0.08 },
+  { id: 'pink', name: 'Pink Diamond', overall: [95, 96], below: 0.04 },
+  { id: 'opal', name: 'Galaxy Opal', overall: [97, 98], below: 0.02 },
+  { id: 'dark', name: 'Dark Matter', overall: [99, 99], below: 0.01 },
   { id: 'invincible', name: 'Invincible', overall: [99, 99], below: 0.004 },
   { id: 'goat', name: 'GOAT', overall: [100, 100], below: 0.0015 },
 ];
@@ -59,8 +59,8 @@ export function cardOf(player: GridPlayer, row: Clue, column: Clue): Card {
 }
 
 export const rankOf = (id: TierId) => TIERS.findIndex((tier) => tier.id === id);
-/** These cards come out of a pack. */
-export const isPackCard = ({ id }: Tier) => rankOf(id) >= rankOf('dark');
+/** These cards come out of a pack, and the player walks out of the tunnel. The numbers of the rarities follow NBA 2K. */
+export const isPackCard = ({ id }: Tier) => rankOf(id) >= rankOf('pink');
 
 /** The part of the fans as text. Example: "3%" or "<0.1%" */
 export function percentText(share: number) {

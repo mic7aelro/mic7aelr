@@ -1,0 +1,176 @@
+/* The tunnel before a great card. `--beam` is the color of the lamps. */
+.walkout {
+  --beam: #eaf4ff;
+
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  visibility: hidden;
+  background: #010403;
+}
+
+.tunnel {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+}
+
+/* Each arch is a line of lamps on the walls and the roof. */
+.tunnel i {
+  position: absolute;
+  width: calc(var(--size) * 118vmin);
+  height: calc(var(--size) * 150vmin);
+  border: calc(var(--size) * 1.5vmin + 1px) solid var(--beam);
+  border-bottom: 0;
+  border-radius: calc(var(--size) * 26vmin) calc(var(--size) * 26vmin) 0 0;
+  box-shadow: 0 0 calc(var(--size) * 11vmin + 6px) var(--beam), inset 0 0 calc(var(--size) * 9vmin + 4px) var(--beam);
+  opacity: 0;
+  translate: -50% -54%;
+}
+
+/* The light at the end of the tunnel */
+.end {
+  position: absolute;
+  width: 78vmin;
+  height: 78vmin;
+  background: radial-gradient(closest-side, var(--beam), transparent);
+  opacity: 0;
+  translate: -50% -50%;
+}
+
+.floor {
+  position: absolute;
+  inset: 52% 0 0;
+  background: radial-gradient(62% 46% at 50% 46%, var(--beam), transparent);
+  opacity: 0;
+}
+
+.smoke i {
+  position: absolute;
+  bottom: -16%;
+  left: 50%;
+  width: 95vmax;
+  height: 46vmin;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.36), transparent);
+  filter: blur(14px);
+  translate: -50% 0;
+}
+
+.smoke i:nth-child(2) { bottom: -6%; left: 12%; }
+.smoke i:nth-child(3) { bottom: -9%; left: 90%; }
+
+.smoke {
+  opacity: 0;
+}
+
+/* First the player is a dark shape in front of the light. */
+.player {
+  position: absolute;
+  bottom: 21%;
+  left: 50%;
+  width: min(96vw, 66svh);
+  opacity: 0;
+  transform-origin: 50% 88%;
+  translate: -50% 0;
+}
+
+.player img {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  /* The photo ends at the chest, so it goes away softly into the smoke. */
+  mask: linear-gradient(#000 74%, transparent 97%);
+}
+
+.player span {
+  display: grid;
+  place-items: center;
+  width: 46%;
+  aspect-ratio: 5 / 7;
+  margin-inline: auto;
+  border: 3px solid var(--edge-color);
+  border-radius: 1rem;
+  background: var(--card);
+}
+
+.player span img {
+  width: 76%;
+  mask: none;
+}
+
+.clue,
+.tier,
+.number {
+  position: absolute;
+  right: 0;
+  left: 0;
+  font-family: var(--font-dm-sans), sans-serif;
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+  opacity: 0;
+}
+
+.clue {
+  top: 41%;
+  padding-inline: 1.2rem;
+  color: #ffffff;
+  font-size: clamp(2.2rem, 10.5vmin, 5rem);
+  letter-spacing: -0.035em;
+  text-shadow: 0 0 34px rgb(0 0 0 / 0.95), 0 2px 10px rgb(0 0 0 / 0.8);
+  text-wrap: balance;
+}
+
+.tier {
+  top: 13%;
+  color: var(--shine);
+  font-size: clamp(2.1rem, 10vmin, 4.8rem);
+  font-style: normal;
+  letter-spacing: -0.035em;
+  text-shadow: 0 0 30px var(--shine), 0 2px 16px rgb(0 0 0 / 0.8);
+}
+
+.number {
+  bottom: 7.5%;
+  color: #ffffff;
+  font-size: clamp(6rem, 31vmin, 15rem);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.07em;
+  text-shadow: 0 0 44px var(--shine), 0 4px 22px rgb(0 0 0 / 0.75);
+}
+
+.skip {
+  position: absolute;
+  right: 0;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  left: 0;
+  color: #dfe9e4;
+  font-size: 0.86rem;
+  text-align: center;
+  opacity: 0;
+}
+
+/* A low, wide screen has the number next to the player. */
+@media (max-height: 520px) and (min-aspect-ratio: 1 / 1) {
+  .player {
+    bottom: 6%;
+    width: min(60vw, 104svh);
+  }
+
+  .number {
+    right: 4%;
+    bottom: 26%;
+    left: auto;
+    font-size: 38svh;
+  }
+
+  .tier {
+    top: 40%;
+    right: auto;
+    left: 4%;
+    max-width: 30%;
+    text-align: left;
+  }
+}

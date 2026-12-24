@@ -27,18 +27,18 @@ describe('rarity', () => {
     const answers = answersFor(row, column).sort((a, b) => fameOf(b) - fameOf(a));
     expect(answers[0].name).toBe('Curtis Martin');
     expect(cardOf(answers[0], row, column).tier.id).toBe('gold');
-    expect(cardOf(answers[answers.length - 1], row, column).overall).toBeGreaterThan(84);
+    expect(cardOf(answers[answers.length - 1], row, column).overall).toBeGreaterThan(94);
     expect(answers.reduce((sum, player) => sum + shareOf(player, row, column), 0)).toBeCloseTo(1);
   });
   it('has eight tiers in order', () => {
     expect(TIERS.map(({ below }) => below)).toEqual([...TIERS.map(({ below }) => below)].sort((a, b) => b - a));
     expect([0.5, 0.1, 0.05, 0.03, 0.015, 0.006, 0.002, 0.0005].map((share) => tierOf(share).id)).toEqual(['gold', 'amethyst', 'diamond', 'pink', 'opal', 'dark', 'invincible', 'goat']);
-    expect(TIERS.filter(isPackCard).map(({ id }) => id)).toEqual(['dark', 'invincible', 'goat']);
+    expect(TIERS.filter(isPackCard).map(({ id }) => id)).toEqual(['pink', 'opal', 'dark', 'invincible', 'goat']);
   });
   it('gives a higher overall for a rarer answer', () => {
     const numbers = Array.from({ length: 1001 }, (_, i) => overallOf(1 - i / 1000));
     expect(numbers).toEqual([...numbers].sort((a, b) => a - b));
-    expect([1, 0.2, 0.19, 0.0015, 0.001, 0].map(overallOf)).toEqual([70, 79, 80, 99, 100, 100]);
+    expect([1, 0.2, 0.19, 0.0015, 0.001, 0].map(overallOf)).toEqual([70, 84, 85, 99, 100, 100]);
     for (const { overall: [low, high], below } of TIERS) expect(overallOf(Math.min(1, below) - 1e-9)).toBeGreaterThanOrEqual(low), expect(high).toBeLessThanOrEqual(100);
   });
   it('writes the percent in a short form', () => {

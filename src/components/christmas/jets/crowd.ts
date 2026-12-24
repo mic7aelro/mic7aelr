@@ -1,5 +1,5 @@
 import { cheerSound, groanSound } from '@/lib/crowd-synth';
-import { revealSound, riseSound } from '@/lib/pack-synth';
+import { boomSound, lampSound, revealSound, riseSound, tickSound } from '@/lib/pack-synth';
 import { ripSound } from '@/lib/unwrap-synth';
 
 /** The time in seconds before the pack rips */
@@ -12,6 +12,9 @@ const MAKERS = {
   rise: { make: (rate: number) => riseSound(rate, SHAKE_SECONDS), volume: 0.4 },
   rip: { make: (rate: number) => ripSound(rate, 0.5, 7), volume: 0.5 },
   reveal: { make: revealSound, volume: 0.5 },
+  lamp: { make: lampSound, volume: 0.42 },
+  tick: { make: tickSound, volume: 0.16 },
+  boom: { make: boomSound, volume: 0.6 },
 };
 export type CrowdSound = keyof typeof MAKERS;
 

@@ -60,7 +60,8 @@
 .glow {
   inset: -30%;
   opacity: 0;
-  background: radial-gradient(closest-side, var(--shine), transparent);
+  /* The light is white, so the pack does not show the rarity. */
+  background: radial-gradient(closest-side, #f2f8ff, transparent);
 }
 
 .foil {
@@ -244,10 +245,12 @@
 }
 
 .flash {
+  --flash: #eaf4ff;
+
   position: absolute;
   inset: 0;
   opacity: 0;
-  background: radial-gradient(circle at 50% 42%, #ffffff, var(--shine) 60%);
+  background: radial-gradient(circle at 50% 42%, #ffffff, var(--flash) 60%);
   pointer-events: none;
 }
 

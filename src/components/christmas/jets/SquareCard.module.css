@@ -74,3 +74,30 @@
   font-size: clamp(0.6rem, 12cqw, 0.85rem);
   font-weight: 500;
 }
+
+/* A Pink Diamond or better keeps its shine: a foil edge, and a light that goes across the card. */
+.card[data-great='true'] {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.5), inset 0 0 1.1rem var(--shine);
+}
+
+.card[data-great='true']::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  inset: -10% -60%;
+  background: linear-gradient(112deg, transparent 40%, rgb(255 255 255 / 0.16) 45%, rgb(255 255 255 / 0.62) 50%, rgb(255 255 255 / 0.16) 55%, transparent 60%);
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+  translate: -70% 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card[data-great='true']::after {
+    animation: foil 4.2s ease-in-out infinite;
+  }
+
+  @keyframes foil {
+    0% { translate: -70% 0; }
+    38%, 100% { translate: 70% 0; }
+  }
+}
