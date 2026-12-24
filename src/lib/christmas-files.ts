@@ -1,4 +1,4 @@
-/** Private audio files in the database. Use this file on the server only. */
+/** Private files in the database. Use this file on the server only. */
 
 import { Readable } from 'node:stream';
 import { GridFSBucket, ObjectId } from 'mongodb';
@@ -9,6 +9,16 @@ export type AudioBucket = 'christmas_music' | 'christmas_garden';
 
 export async function getAudioBucket(name: AudioBucket) {
   return new GridFSBucket(await getChristmasDatabase(), { bucketName: name });
+}
+
+/** Send a picture. The name comes from a fixed list, not from the visitor. */
+export async function sendPicture(name: 'christmas_closet', filename: string): Promise<Response> {
+  const bucket = new GridFSBucket(await getChristmasDatabase(), { bucketName: name });
+  const [file] = await bucket.find({ filename }, { sort: { uploadDate: -1 }, limit: 1 }).toArray();
+  if (!file) return new Response('Not found.', { status: 404 });
+  return new Response(Readable.toWeb(bucket.openDownloadStream(file._id)) as ReadableStream, {
+    headers: { 'Content-Type': 'image/jpeg', 'Content-Length': String(file.length), 'Cache-Control': 'private, max-age=86400', 'X-Robots-Tag': 'noindex' },
+  });
 }
 
 /** Send one part of a file. The browser then asks for the next part. */

@@ -28,6 +28,8 @@ interface ClosetProps {
   onLook: (id: string) => void;
   onMove: (id: string, shelf: Shelf | undefined) => void;
   onRemove: (id: string) => void;
+  /** Without this, the example is already in the closet. */
+  onExample?: () => void;
 }
 
 const filesOf = (event: ChangeEvent<HTMLInputElement>) => {
@@ -38,7 +40,7 @@ const filesOf = (event: ChangeEvent<HTMLInputElement>) => {
 
 const day = (at: number) => new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
-export function Closet({ items, looks, chosen, addressOf, message, waiting, reading, onClose, onFiles, onLink, onWear, onLook, onMove, onRemove }: ClosetProps) {
+export function Closet({ items, looks, chosen, addressOf, message, waiting, reading, onClose, onFiles, onLink, onWear, onLook, onMove, onRemove, onExample }: ClosetProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const linkRef = useRef<HTMLInputElement>(null);
   const [link, setLink] = useState('');
@@ -147,6 +149,7 @@ export function Closet({ items, looks, chosen, addressOf, message, waiting, read
         {(fresh.length > 0) && rail('New', fresh)}
         {(Object.keys(SHELVES) as Shelf[]).map((shelf) => rail(SHELVES[shelf].name, items.filter((item) => item.shelf === shelf), shelf))}
         <p className={styles.note}>This closet stays in this browser. Save your favorite looks to Photos too.</p>
+        {onExample && <button type="button" className={styles.example} onClick={() => { onExample(); dialogRef.current?.close(); }}>Show the Birkin example</button>}
       </div>
 
       {opened && (

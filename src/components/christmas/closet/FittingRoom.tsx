@@ -7,7 +7,8 @@ import { isPhotoLink, readShopLink, shopName, type Shelf, type ShopItem } from '
 import { BackLink } from '../BackLink';
 import { useBrowserColor } from '../useBrowserColor';
 import { Closet, type WaitingLink } from './Closet';
-import { holdCloset, keepPicture, readPictures, removePicture, shrink, toDataUrl, type Picture } from './closet-store';
+import { EXAMPLE_LOOK, holdCloset, keepPicture, loadExample, readPictures, removePicture, shrink, toDataUrl, wantsExample, type Picture } from './closet-store';
+import { Compare } from './Compare';
 import { drawVelvet } from './velvet';
 import styles from './FittingRoom.module.css';
 
@@ -41,7 +42,6 @@ export function FittingRoom() {
   const [chosen, setChosen] = useState<string[]>([]);
   const [lookId, setLookId] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('item');
-  const [before, setBefore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [closed, setClosed] = useState(true);
   const [inCloset, setInCloset] = useState(false);
@@ -61,13 +61,30 @@ export function FittingRoom() {
   const looks = all.filter(({ kind }) => kind === 'look');
   const look = looks.find(({ id }) => id === lookId);
 
+  /** Hang the example in the room. Her own photo stays when she already has one. */
+  const showExample = useCallback(async (own: Picture[]) => {
+    const example = (await loadExample()).filter(({ kind }) => kind !== 'me' || !own.some((picture) => picture.kind === 'me'));
+    const ids = example.map(({ id }) => id);
+    setPictures([...example, ...own.filter(({ id }) => !ids.includes(id))]);
+    setChosen(['example-bag']);
+    setTab('item');
+    setLookId(EXAMPLE_LOOK);
+    await Promise.all(example.map(keepPicture)).catch(() => undefined);
+  }, []);
+
   useEffect(() => {
-    readPictures().catch(() => []).then((found) => {
-      setPictures(found);
+    let left = false;
+    void readPictures().catch(() => []).then(async (found) => {
+      if (left) return;
+      if (found.length || !wantsExample()) setPictures(found);
+      else await showExample([]).catch(() => setPictures([]));
       setTimeout(() => setClosed(false), 350);
     });
-    return () => requestRef.current?.abort();
-  }, []);
+    return () => {
+      left = true;
+      requestRef.current?.abort();
+    };
+  }, [showExample]);
 
   useEffect(() => {
     const mirror = mirrorRef.current;
@@ -230,7 +247,6 @@ export function FittingRoom() {
       await add(made);
       await curtain;
       setLookId(made.id);
-      setBefore(false);
     } catch (error) {
       if (!request.signal.aborted) setProblem(error instanceof TypeError ? 'The internet did not answer. Check the connection and try again.' : error instanceof Error ? error.message : 'Try again.');
       await curtain;
@@ -259,12 +275,14 @@ export function FittingRoom() {
     link.click();
   }
 
-  const shown = look ? (before ? addressOf(look.id)?.before : addressOf(look.id)?.image) : addressOf(me?.id)?.image;
+  const lookAddress = addressOf(look?.id);
+  const shown = lookAddress?.image ?? addressOf(me?.id)?.image;
   const list = tab === 'item' ? items : looks;
   const hint = problem ?? (busy ? 'The AI makes your look. Wait about a minute.'
     : !me ? 'Your photos stay here until you try clothes on. The AI service does not train on them.'
       : !items.length ? 'Add screenshots of clothes, shoes or bags from any shop.'
-        : look ? 'The AI can make mistakes with size and fit.'
+        : look?.id === EXAMPLE_LOOK ? 'Drag the line to see before and after. Then tap “Take it off” and try something new.'
+        : look ? 'Drag the line to see before and after. The AI can make mistakes with size and fit.'
           : chosen.length ? `Choose up to ${MOST_ITEMS} items to wear together.` : 'Choose an item.');
 
   return (
@@ -277,7 +295,9 @@ export function FittingRoom() {
       <div className={styles.stage}>
         <div ref={mirrorRef} className={styles.mirror} data-closed={closed}>
           <div className={styles.glass}>
-            {shown && <img src={shown} alt={look && !before ? 'You in the new clothes' : 'You'} />}
+            {lookAddress?.before
+              ? <Compare key={look?.id} before={lookAddress.before} after={lookAddress.image} rest={look?.id === EXAMPLE_LOOK ? 40 : 9} ready={!closed} />
+              : shown && <img src={shown} alt="You" />}
             {pictures && !me && (
               <label className={styles.empty}>
                 <Camera weight="light" aria-hidden="true" />
@@ -296,7 +316,6 @@ export function FittingRoom() {
             <div className={styles.tools}>
               {look ? (
                 <>
-                  <button type="button" aria-pressed={before} onClick={() => setBefore(!before)}>{before ? 'After' : 'Before'}</button>
                   <button type="button" onClick={() => void saveLook()}><DownloadSimple aria-hidden="true" />Save</button>
                   <button type="button" onClick={() => setLookId(null)}>Take it off</button>
                 </>
@@ -336,7 +355,7 @@ export function FittingRoom() {
                   aria-label={`Choose ${name}`}
                   disabled={busy}
                   onClick={() => {
-                    if (tab === 'look') { setLookId(id); setBefore(false); }
+                    if (tab === 'look') setLookId(id);
                     else setChosen((old) => (old.includes(id) ? old.filter((item) => item !== id) : [...old, id].slice(-MOST_ITEMS)));
                   }}
                 >
@@ -367,7 +386,8 @@ export function FittingRoom() {
           onFiles={(files, shelf) => void addItems(files, shelf)}
           onLink={addLink}
           onWear={wear}
-          onLook={(id) => { setTab('look'); setLookId(id); setBefore(false); }}
+          onLook={(id) => { setTab('look'); setLookId(id); }}
+          onExample={looks.some(({ id }) => id === EXAMPLE_LOOK) ? undefined : () => { showExample(all).catch(() => setProblem('The example did not load. Try again.')); }}
           onMove={move}
           onRemove={remove}
         />

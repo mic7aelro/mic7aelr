@@ -138,6 +138,8 @@ The `/christmas/phone` route is a pretend phone. A child calls a friend from the
 The `/christmas/fitting-room` route is a fitting room for Marla. She adds a photo and screenshots of clothes, and an AI model makes a picture of her in the clothes.
 
 - The photos, the clothes and the looks stay in the browser. The server sends them to the AI Gateway of Vercel for one look and does not keep them. Each request asks for a company that does not train on the pictures.
+- The first visit shows an example: Marla, a Birkin, and Marla with the Birkin. The three pictures are in the private bucket `christmas_closet`, not in this repository. `scripts/upload-closet-example.mjs` puts them there.
+- `Compare.tsx` shows a look with a line between the old photo and the new look.
 - The closet stores looks and pieces on shelves in the same browser. A piece can come from a screenshot or from a shop link.
 - `src/app/api/christmas/closet/link/route.ts` reads a shop link. It loads the page and up to six photos, then Jev chooses the best photo and the shelf. Without `TYPESAFE_API_KEY`, the first photo is the choice. The server sends only shop photos to Jev, never a photo of Marla.
 - The closet shows the logos of the shops that work with a link. `SHOPS` in `src/lib/shop-link.ts` holds the list. Test a shop on the live site before you add it, because some shops refuse only the live server. The logos come from public servers, so this repository holds no shop logos. If a logo does not load, the name of the shop shows.

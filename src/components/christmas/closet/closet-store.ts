@@ -46,6 +46,34 @@ export const readPictures = async () => (await run<Picture[]>('readonly', (store
 export const keepPicture = (picture: Picture) => run('readwrite', (store) => store.put(picture));
 export const removePicture = (id: string) => run('readwrite', (store) => store.delete(id));
 
+const EXAMPLE_KEY = 'fitting-room-example';
+export const EXAMPLE_LOOK = 'example-look';
+
+/** True until the example comes one time. After that, an empty closet stays empty. */
+export function wantsExample() {
+  try {
+    return localStorage.getItem(EXAMPLE_KEY) === null;
+  } catch {
+    return false;
+  }
+}
+
+/** Load the example: Marla, a Birkin, and Marla with the Birkin. */
+export async function loadExample(): Promise<Picture[]> {
+  const [me, bag, look] = await Promise.all(['me', 'birkin', 'look'].map(async (name) => {
+    const response = await fetch(`/api/christmas/closet/example/${name}`);
+    if (!response.ok) throw new Error('The example did not load.');
+    return response.blob();
+  }));
+  const at = Date.now();
+  try { localStorage.setItem(EXAMPLE_KEY, 'shown'); } catch { /* The example can come again. */ }
+  return [
+    { id: EXAMPLE_LOOK, kind: 'look', at, image: look, before: me, title: 'The Birkin look' },
+    { id: 'example-bag', kind: 'item', at, image: bag, shelf: 'bags', title: 'Black Birkin', shop: 'Hermès' },
+    { id: 'example-me', kind: 'me', at, image: me },
+  ];
+}
+
 /** Make a picture smaller. The result is always a JPEG file. */
 export async function shrink(file: Blob, longest: number, quality = 0.86): Promise<Blob> {
   const url = URL.createObjectURL(file);
