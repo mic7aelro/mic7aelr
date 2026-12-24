@@ -5,7 +5,7 @@ import { GridFSBucket, ObjectId } from 'mongodb';
 import { readRange } from '@/lib/flight/range';
 import { getChristmasDatabase } from '@/lib/mongodb';
 
-export type AudioBucket = 'christmas_music' | 'christmas_garden';
+export type AudioBucket = 'christmas_music' | 'christmas_garden' | 'christmas_phone';
 
 export async function getAudioBucket(name: AudioBucket) {
   return new GridFSBucket(await getChristmasDatabase(), { bucketName: name });
@@ -36,7 +36,7 @@ export async function sendAudio(name: AudioBucket, id: string, request: Request)
   return new Response(Readable.toWeb(stream) as ReadableStream, {
     status: 206,
     headers: {
-      'Content-Type': file.filename.endsWith('.m4a') ? 'audio/mp4' : 'audio/mpeg',
+      'Content-Type': file.filename.endsWith('.mp4') ? 'video/mp4' : file.filename.endsWith('.m4a') ? 'audio/mp4' : 'audio/mpeg',
       'Content-Length': String(range.end - range.start + 1),
       'Content-Range': `bytes ${range.start}-${range.end}/${file.length}`,
       'Accept-Ranges': 'bytes',

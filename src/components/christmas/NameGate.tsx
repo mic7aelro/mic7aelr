@@ -12,6 +12,8 @@ import styles from './Christmas.module.css';
 /** The pile falls for this time before the present comes up. The CSS uses the same time. */
 const LEAVE_MS = 520;
 
+const asksForPhone = () => new URLSearchParams(window.location.search).get('ask') === 'name';
+
 /** Asks for a name, then shows the present for that person on the same page. */
 export function NameGate() {
   const [name, setName] = useState('');
@@ -28,6 +30,8 @@ export function NameGate() {
 
   // After the Back button, show the same present again.
   useLayoutEffect(() => {
+    // The phone sends a person here when it needs a name first.
+    if (asksForPhone()) saveVisit({ person: null, open: [] });
     const { person } = readVisit();
     const present = CHRISTMAS_PRESENTS.find(({ id }) => id === person?.id);
     if (person && present) setFound({ present, greeting: person.greeting, again: true });
@@ -57,6 +61,15 @@ export function NameGate() {
     // Close the keyboard of the phone.
     inputRef.current?.blur();
     saveVisit({ person: { id: present.id, greeting: next.greeting }, open: [] });
+    // The name also opens the calls of the phone on the server.
+    if (present.id === 'nieces') {
+      const opened = fetch('/api/christmas/phone', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }), keepalive: true }).then(({ ok }) => ok, () => false);
+      // The phone sent her here, so her present is already open. Go back to the phone.
+      if (asksForPhone()) {
+        void opened.then((ok) => { if (ok) window.location.replace('/christmas/phone'); else setProblem('The phone did not answer. Try again.'); });
+        return;
+      }
+    }
     setProblem(null);
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setFound(next);

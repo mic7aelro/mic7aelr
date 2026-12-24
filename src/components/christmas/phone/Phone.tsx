@@ -1,13 +1,12 @@
 'use client';
 
 import { Phone as PhoneIcon, SpeakerHigh, SpeakerSlash } from '@phosphor-icons/react';
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type CSSProperties } from 'react';
-import { CONTACTS, START_SECONDS, pictureOf, type Contact } from '@/data/phone';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { CONTACTS, pictureOf, type Contact } from '@/data/phone';
 import { BackLink } from '../BackLink';
 import { useBrowserColor } from '../useBrowserColor';
-import { contactOf, createOwnPlayer, keepVideo, readVideos, removeVideos, type OwnVideos } from './own-videos';
+import { createPlayer, type Player } from './player';
 import { createRinger } from './ringer';
-import { STATE, loadYouTube, type Player } from './youtube';
 import styles from './Phone.module.css';
 
 type Stage = 'contacts' | 'ringing' | 'talking' | 'ended';
@@ -39,11 +38,8 @@ export function Phone() {
   const [help, setHelp] = useState(false);
   const [muted, setMuted] = useState(false);
   const [problem, setProblem] = useState(false);
-  const [own, setOwn] = useState<OwnVideos>({});
-  const [note, setNote] = useState<string | null>(null);
   const videoRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<Player | null>(null);
-  const readyRef = useRef(false);
   const answeredRef = useRef(false);
   const ringerRef = useRef<ReturnType<typeof createRinger> | null>(null);
   /** Each call has a number, so a late answer from an old call does nothing. */
@@ -56,21 +52,15 @@ export function Phone() {
 
   const closePlayer = useCallback(() => {
     callRef.current += 1;
-    try {
-      playerRef.current?.destroy();
-    } catch {
-      // The player can already be gone.
-    }
+    playerRef.current?.close();
     playerRef.current = null;
-    readyRef.current = false;
     answeredRef.current = false;
     videoRef.current?.replaceChildren();
   }, []);
 
   useEffect(() => {
-    // Load the player early, so the first call starts fast.
-    loadYouTube().catch(() => undefined);
-    readVideos().then(setOwn).catch(() => undefined);
+    // An older version kept the videos in the browser. The site sends them now.
+    try { indexedDB.deleteDatabase('pretend-phone'); } catch { /* This browser has no such storage. */ }
     return () => {
       closePlayer();
       ringerRef.current?.close();
@@ -84,36 +74,6 @@ export function Phone() {
     setProblem(failed);
     setStage('ended');
   }, [closePlayer]);
-
-  function follow({ data }: { data: number }) {
-    if (data === STATE.playing) { setStarted(true); setHelp(false); }
-    if (data === STATE.paused && answeredRef.current) setHelp(true);
-    if (data === STATE.ended) hangUp();
-  }
-
-  /** Keep the chosen files in this browser. */
-  async function addVideos(event: ChangeEvent<HTMLInputElement>) {
-    const files = [...(event.target.files ?? [])];
-    event.target.value = '';
-    if (!files.length) return;
-    setNote('One moment.');
-    let missed = 0;
-    for (const file of files) {
-      const owner = await contactOf(file);
-      if (!owner) {
-        missed += 1;
-        continue;
-      }
-      try {
-        await keepVideo(owner.id, file);
-        setOwn((old) => ({ ...old, [owner.id]: file }));
-      } catch {
-        setNote('This phone has no space for the videos.');
-        return;
-      }
-    }
-    setNote(missed ? `${missed === 1 ? 'One file does' : `${missed} files do`} not match a friend. Put the name of the friend in the name of the file.` : null);
-  }
 
   function call(next: Contact, row: HTMLButtonElement) {
     lastRowRef.current = row;
@@ -132,60 +92,36 @@ export function Phone() {
     } catch {
       // The phone also works without its ringtone.
     }
-    const file = own[next.id];
-    if (file && videoRef.current) {
-      const mine = () => callRef.current === number;
-      playerRef.current = createOwnPlayer(videoRef.current, file, next.own, { onStateChange: (event) => { if (mine()) follow(event); }, onError: () => { if (mine()) hangUp(true); } });
-      readyRef.current = true;
-      return;
-    }
-    loadYouTube().then((youtube) => {
-      const holder = videoRef.current;
-      if (!holder || callRef.current !== number) return;
-      // The player replaces this element.
-      const spot = document.createElement('div');
-      holder.replaceChildren(spot);
-      const mine = () => callRef.current === number;
-      playerRef.current = new youtube.Player(spot, {
-        host: 'https://www.youtube-nocookie.com',
-        videoId: next.video,
-        width: '100%',
-        height: '100%',
-        playerVars: { start: START_SECONDS, playsinline: 1, controls: 0, rel: 0, fs: 0, disablekb: 1, iv_load_policy: 3 },
-        events: {
-          onReady: () => {
-            if (!mine()) return;
-            readyRef.current = true;
-            if (answeredRef.current) playerRef.current?.playVideo();
-          },
-          onStateChange: (event) => { if (mine()) follow(event); },
-          onError: () => { if (mine()) hangUp(true); },
-        },
-      });
-    }).catch(() => { if (callRef.current === number) hangUp(true); });
+    if (!videoRef.current) return;
+    const mine = (event: () => void) => () => { if (callRef.current === number) event(); };
+    // The call loads while the phone rings.
+    playerRef.current = createPlayer(videoRef.current, `/api/christmas/phone/${next.id}`, {
+      onPlay: mine(() => { setStarted(true); setHelp(false); }),
+      onPause: mine(() => { if (answeredRef.current) setHelp(true); }),
+      onEnd: mine(() => hangUp()),
+      onError: mine(() => hangUp(true)),
+    });
   }
 
   function answer() {
     ringerRef.current?.stop();
     answeredRef.current = true;
     // Start the video inside this tap. A phone permits its sound only then.
-    if (readyRef.current) playerRef.current?.playVideo();
+    playerRef.current?.play();
     setStage('talking');
   }
 
-  const look = contact && own[contact.id] ? contact.own.look : 'player';
-  const from = contact && look !== 'player' ? contact.own.start : START_SECONDS;
-  const owned = Object.keys(own).length;
+  const look = contact?.look;
 
   // The clock of the call follows the video.
   useEffect(() => {
     if (stage !== 'talking') return;
     const timer = setInterval(() => {
-      if (readyRef.current) setSeconds(Math.max(0, (playerRef.current?.getCurrentTime() ?? 0) - from));
+      setSeconds(playerRef.current?.seconds() ?? 0);
     }, 400);
     const helper = started ? undefined : setTimeout(() => setHelp(true), HELP_MS);
     return () => { clearInterval(timer); clearTimeout(helper); };
-  }, [stage, started, from]);
+  }, [stage, started]);
 
   useEffect(() => {
     if (stage === 'ringing') answerRef.current?.focus({ preventScroll: true });
@@ -217,14 +153,6 @@ export function Phone() {
             </li>
           ))}
         </ul>
-        <div className={styles.grownUp}>
-          <p role="status">{note ?? (owned ? `${owned} of ${CONTACTS.length} call videos are on this phone.` : 'For a grown-up: the call videos can also stay on this phone.')}</p>
-          <label>
-            {owned ? 'Change the videos' : 'Choose the videos'}
-            <input type="file" accept="video/*" multiple onChange={(event) => void addVideos(event)} />
-          </label>
-          {owned > 0 && <button type="button" onClick={() => { void removeVideos().catch(() => undefined); setOwn({}); setNote(null); }}>Remove them</button>}
-        </div>
       </div>
 
       <div className={styles.call} data-stage={stage} data-look={look} inert={stage === 'contacts'} role="dialog" aria-label={contact ? `Call with ${contact.name}` : 'Call'}>
@@ -234,8 +162,7 @@ export function Phone() {
           <p>{status}</p>
         </header>
         <div className={styles.middle}>
-          {/* The player of YouTube stays fully visible. While the friend talks, a tap on it does nothing, so a child does not go to other videos. */}
-          <div ref={videoRef} className={styles.video} data-tap={stage === 'talking' && (help || !started)} />
+          <div ref={videoRef} className={styles.video} />
           {contact && (stage !== 'talking' || look === 'voice') && <div className={styles.portrait}><Face contact={contact} /></div>}
         </div>
         <div className={styles.controls}>
@@ -251,8 +178,7 @@ export function Phone() {
                 type="button"
                 aria-pressed={muted}
                 onClick={() => {
-                  if (muted) playerRef.current?.unMute();
-                  else playerRef.current?.mute();
+                  playerRef.current?.mute(!muted);
                   setMuted(!muted);
                 }}
               >

@@ -128,9 +128,9 @@ The `/christmas/jets-grid` route is a grid game about players of the Jets. Each 
 
 The `/christmas/phone` route is a pretend phone. A child calls a friend from the contacts, the phone rings, and the child accepts the call.
 
-- `src/data/phone.ts` lists the friends and their YouTube videos.
-- Each call plays the video in the official player of YouTube, from second 7. The call ends when the video ends. This repository holds no video, sound or picture of the characters.
-- A grown-up can choose video files below the contacts. The files stay in the browser of that phone, and the page never sends them to a server. `own` in `src/data/phone.ts` has the part of each file that the call uses. A friend without a file uses YouTube.
+- `src/data/phone.ts` lists the friends.
+- The calls are in the private bucket `christmas_phone`. `scripts/upload-phone-calls.mjs` puts them there. This repository holds no video, sound or picture of the characters.
+- A name of the nieces on `/christmas` opens the phone. `src/lib/phone-gate.ts` checks the name on the server and sets a signed cookie. Without the cookie, the phone goes to `/christmas`, and the server sends no call.
 - `src/lib/ringtone-synth.ts` makes the ringtone.
 
 ### Fitting room
