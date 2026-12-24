@@ -277,6 +277,139 @@
 .glass { background: rgb(255 255 255 / 0.24); }
 .controls button[aria-pressed='true'] .glass { background: #ffffff; color: #1c1c1e; }
 
+/* The files on the phone. This part is small, because it is not for a child. */
+.grownUp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.2rem;
+  margin-top: 1.2rem;
+  color: #5b5b60;
+  font-size: 0.92rem;
+}
+
+.grownUp p {
+  width: 100%;
+  line-height: 1.4;
+}
+
+.grownUp :is(label, button) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: #0058d6;
+}
+
+.grownUp input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.grownUp label:has(input:focus-visible) {
+  outline: 3px solid #0a6cff;
+  outline-offset: 3px;
+}
+
+/* A voice call uses only the sound of the file. */
+.call[data-look='voice'] .video {
+  position: absolute;
+  width: 1px;
+  min-width: 0;
+  height: 1px;
+  opacity: 0;
+}
+
+/* A film fills the screen. On a wide screen, it has the shape of a phone. */
+.call[data-look='film'] .video {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  left: 50%;
+  width: min(100%, 58svh);
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  aspect-ratio: auto;
+  translate: -50% 0;
+}
+
+/* The top of the film shows a bar of another phone, so it stays outside the screen. */
+.video video {
+  position: absolute;
+  top: -3.6%;
+  left: 0;
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: 104.6%;
+  object-fit: cover;
+}
+
+.call[data-look='film'][data-stage='talking'] {
+  display: block;
+  padding: 0;
+}
+
+.call[data-look='film'][data-stage='talking'] .middle {
+  position: absolute;
+  inset: 0;
+}
+
+.call[data-look='film'][data-stage='talking'] > header {
+  z-index: 1;
+  padding-top: calc(env(safe-area-inset-top) + 0.9rem);
+  text-shadow: 0 1px 10px rgb(0 0 0 / 0.75), 0 0 2px rgb(0 0 0 / 0.6);
+}
+
+.call[data-look='film'][data-stage='talking'] h2 {
+  font-size: 1.7rem;
+}
+
+/* The film shows its own button at this place. The real button covers it. */
+.call[data-look='film'][data-stage='talking'] .controls {
+  position: absolute;
+  z-index: 1;
+  top: 86.9%;
+  left: 50%;
+  width: min(100%, 58svh);
+  min-height: 0;
+  height: 0;
+  padding: 0;
+  translate: -50% 0;
+}
+
+.call[data-look='film'][data-stage='talking'] .controls button {
+  position: absolute;
+  top: -6.7svh;
+  left: 50%;
+  width: 13.4svh;
+  font-size: 0;
+  translate: -50% 0;
+}
+
+.call[data-look='film'][data-stage='talking'] .controls button > span {
+  width: 100%;
+  font-size: 5.4svh;
+}
+
+.call[data-look='film'][data-stage='talking'] .controls button[aria-pressed] {
+  top: -4svh;
+  left: 16%;
+  width: 8svh;
+}
+
+.call[data-look='film'][data-stage='talking'] .controls button[aria-pressed] > span {
+  background: rgb(0 0 0 / 0.5);
+  font-size: 3.4svh;
+}
+
+.call[data-look='film'][data-stage='talking'] .controls button[aria-pressed='true'] > span {
+  background: #ffffff;
+}
+
 /* A low, wide screen shows the parts next to each other. */
 @media (max-height: 520px) and (min-aspect-ratio: 1 / 1) {
   .phone {
@@ -323,6 +456,11 @@
     animation: hop 1.8s ease-in-out infinite;
   }
 
+  /* The portrait moves a little while the friend talks. */
+  .call[data-look='voice'][data-stage='talking'] .portrait .face {
+    animation: talk 1.5s ease-in-out infinite;
+  }
+
   .call[data-stage='ended'] .portrait {
     animation: fade 0.3s ease;
   }
@@ -335,6 +473,10 @@
     0%, 55%, 100% { rotate: 0deg; }
     8%, 24%, 40% { rotate: -5deg; }
     16%, 32%, 48% { rotate: 5deg; }
+  }
+
+  @keyframes talk {
+    50% { scale: 1.035; box-shadow: 0 0 0 5px rgb(255 255 255 / 0.9), 0 0 0 1.3rem rgb(255 255 255 / 0.16), 0 1.4rem 3rem rgb(0 0 0 / 0.45); }
   }
 
   @keyframes hop {
