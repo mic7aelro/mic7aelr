@@ -1,22 +1,15 @@
 import type { Metadata } from 'next';
-import { Cormorant_Garamond, DM_Sans } from 'next/font/google';
+import { preload } from 'react-dom';
+import './fonts.css';
 import './globals.css';
 import { SmoothScroll } from '@/components/SmoothScroll';
 
-const cormorant = Cormorant_Garamond({
-  subsets: ['latin'],
-  weight: ['300', '400', '500', '600', '700'],
-  style: ['normal', 'italic'],
-  variable: '--font-cormorant',
-  display: 'swap',
-});
-
-const dmSans = DM_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '700'],
-  variable: '--font-dm-sans',
-  display: 'swap',
-});
+// The first screen uses these files, so the browser loads them early.
+const FONT_FILES = [
+  '/fonts/cormorant-garamond-latin.woff2',
+  '/fonts/cormorant-garamond-italic-latin.woff2',
+  '/fonts/dm-sans-latin.woff2',
+];
 
 export const metadata: Metadata = {
   title: 'Michael Rodriguez | Software Engineer',
@@ -33,8 +26,12 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  for (const file of FONT_FILES) {
+    preload(file, { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' });
+  }
+
   return (
-    <html lang="en" className={`${cormorant.variable} ${dmSans.variable}`} data-theme="dark" suppressHydrationWarning>
+    <html lang="en" data-theme="dark" suppressHydrationWarning>
       <head>
         <meta id="site-theme-color" name="theme-color" content="#000000" />
         <script
