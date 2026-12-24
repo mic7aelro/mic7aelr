@@ -80,9 +80,15 @@ Run `npm test` to check the simulator, the algorithm tables, and the solver.
 
 ## Christmas
 
-Each person has a private address with one wrapped present: `/christmas/marla`, `/christmas/mom`, `/christmas/dad`, `/christmas/mel`, `/christmas/robby` and `/christmas/nieces`. The `/christmas` route shows all the presents. No page links to these routes, and search engines do not index them. The routes have no password.
+The `/christmas` route asks for a name, then shows the present for that person on the same page. Each present also has its own address: `/christmas/marla`, `/christmas/mom`, `/christmas/dad`, `/christmas/mel`, `/christmas/robby` and `/christmas/nieces`. No page links to these routes, and search engines do not index them. The routes have no password.
 
 - `src/data/christmas.ts` lists the presents. Change `gift` to change what a present shows.
+- `src/lib/christmas-names.ts` finds the present for a name. This repository is public, so `src/data/christmas.ts` holds a hash of each name. To add a name, run this command and put the result in `names`:
+
+  ```bash
+  node --input-type=module -e "import { hashName } from './src/lib/christmas-names.ts'; console.log(hashName('NAME'))"
+  ```
+
 - `src/lib/paper-tear.ts` holds the geometry of the tear.
 - `src/components/christmas/paper.ts` draws the paper on a canvas.
 

@@ -7,9 +7,13 @@
   --gift-background: #f7faf9;
   --gift-text: #b3243b;
 
-  min-height: 100dvh;
+  --page-top: 2rem;
+  --page-side: 1.5rem;
+  --page-bottom: 2rem;
+
+  min-height: 100svh;
   overflow: clip;
-  padding: 2rem 1.5rem 4rem;
+  padding: var(--page-top) var(--page-side) var(--page-bottom);
   background: var(--christmas-background);
   color: var(--christmas-text);
 }
@@ -38,51 +42,43 @@
   line-height: 1.5;
 }
 
-.personPage {
+/* The present sits in the free space. */
+.scene {
   display: flex;
   flex-direction: column;
-  min-height: 100svh;
+  /* The page padding is not part of this height. */
+  --other-height: 28rem;
+  min-height: calc(100svh - var(--page-top) - var(--page-bottom));
 }
 
-.personPage .header {
+.scene .header {
   width: 100%;
+}
+
+.header h1 {
+  outline: none;
 }
 
 /* The space above holds the bow. */
 .onePresent {
-  width: min(100%, 34rem, 62svh);
+  width: min(100%, 34rem);
   margin: auto;
   padding-top: 5rem;
-  list-style: none;
-}
-
-.presents {
-  display: grid;
-  gap: 2.5rem;
-  max-width: 62rem;
-  margin: 2rem auto 0;
-  list-style: none;
-}
-
-.present {
-  min-width: 0;
-  scroll-margin-top: 1.5rem;
-}
-
-.label {
-  /* The space below holds the bow. */
-  margin-bottom: 3.75rem;
-  font-size: 1.75rem;
-  font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
 }
 
 .box {
   position: relative;
   display: flow-root;
+  /* The text of the gift uses the size of this box. */
+  container-type: size;
   aspect-ratio: var(--shape);
   box-shadow: 0 1.1rem 2.2rem -0.6rem var(--christmas-shadow);
+}
+
+/* The present fits in the height that the other content leaves. */
+.onePresent > div {
+  width: min(100%, max(14rem, (100svh - var(--other-height)) * (var(--shape))));
+  margin-inline: auto;
 }
 
 /* Each present has its own shape. */
@@ -97,11 +93,11 @@
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 1.1rem;
+  gap: min(1.1rem, 6cqh);
   /* The paper extends 1px past the gift, so no white line shows at the edge. */
   height: calc(100% - 2px);
   margin: 1px;
-  padding: 1.5rem;
+  padding: 0.75rem 1.25rem;
   background: var(--gift-background);
   color: var(--gift-text);
   text-align: center;
@@ -110,9 +106,10 @@
 
 .gift p {
   font-family: var(--font-cormorant), serif;
-  font-size: clamp(2.5rem, 11vw, 3.75rem);
+  font-size: clamp(1.6rem, min(17cqw, 20cqh), 3.75rem);
   font-weight: 600;
   line-height: 1.1;
+  text-wrap: balance;
 }
 
 .giftLink {
@@ -206,16 +203,205 @@
   }
 }
 
+/* The name page */
+.gate {
+  position: relative;
+  min-height: calc(100svh - var(--page-top) - var(--page-bottom));
+}
+
+.ask {
+  position: relative;
+  z-index: 2;
+  max-width: 34rem;
+  margin-inline: auto;
+}
+
+.ask h1 {
+  font-size: clamp(2.6rem, 12vw, 5rem);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.ask label {
+  display: block;
+  margin-top: clamp(1rem, 4svh, 2.25rem);
+  color: var(--christmas-muted);
+}
+
+.ask input {
+  display: block;
+  width: 100%;
+  height: 1.5em;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--christmas-muted);
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  color: var(--christmas-text);
+  caret-color: #e0566b;
+  font-family: var(--font-cormorant), serif;
+  font-size: clamp(2.4rem, 11vw, 4rem);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.ask input:focus {
+  border-bottom-color: var(--christmas-text);
+  box-shadow: 0 1px 0 var(--christmas-text);
+}
+
+/* This row keeps its height, so the page does not move when a message shows. */
+.ask p {
+  min-height: 1.5rem;
+  margin-block: 0.6rem;
+  line-height: 1.5;
+}
+
+.ask button {
+  min-height: 3rem;
+  padding-inline: 1.6rem;
+  border: 0;
+  border-radius: 999px;
+  background: #b3243b;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.ask button:active {
+  transform: translateY(1px);
+}
+
+.ask button:focus-visible,
+.textButton:focus-visible {
+  outline: 3px solid var(--christmas-text);
+  outline-offset: 4px;
+}
+
+.textButton {
+  align-self: center;
+  min-height: 2.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--christmas-muted);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.35em;
+}
+
+/* The pile has its center in the middle of the page. `--u` is 1% of its width. */
+.pile {
+  /* The form above needs 20rem. */
+  --u: min(1vw, (100svh - 20rem) / 54);
+
+  position: absolute;
+  z-index: 1;
+  bottom: calc(var(--page-bottom) * -1);
+  left: 50%;
+  width: 0;
+  height: calc(40 * var(--u));
+  pointer-events: none;
+}
+
+.pile > div {
+  position: absolute;
+  bottom: calc(var(--lift) * var(--u));
+  left: calc((var(--x) - var(--size) / 2) * var(--u));
+  z-index: var(--front, 0);
+  width: calc(var(--size) * var(--u));
+  aspect-ratio: var(--shape);
+  box-shadow: 0 0.6rem 1.6rem -0.4rem var(--christmas-shadow);
+  rotate: var(--turn);
+}
+
+.pile > .confetti { --x: -30; --size: 27; --lift: 15; --turn: -4deg; }
+.pile > .flowers { --x: 5; --size: 30; --lift: 17; --turn: 2deg; }
+.pile > .stripes { --x: 36; --size: 29; --lift: 12; --turn: 5deg; }
+.pile > .plaid { --x: -34; --size: 40; --lift: -9; --turn: 2deg; --front: 1; }
+.pile > .stars { --x: 35; --size: 42; --lift: -10; --turn: -2deg; --front: 1; }
+.pile > .hearts { --x: 1; --size: 35; --lift: -11; --turn: -1deg; --front: 2; }
+
+/* On a wide screen, the text is on the left and the presents are on the right. */
+@media (min-aspect-ratio: 1 / 1) {
+  .header h1,
+  .ask h1 {
+    font-size: clamp(2.1rem, 6.4vw, 5rem);
+  }
+
+  .scene {
+    --other-height: 13rem;
+
+    display: grid;
+    grid-template-columns: 2fr 3fr;
+    grid-template-rows: 1fr auto;
+    column-gap: 2rem;
+  }
+
+  .onePresent {
+    grid-area: 1 / 2 / 3 / 3;
+    padding-top: 2.75rem;
+  }
+
+  .textButton {
+    align-self: end;
+    justify-self: start;
+    padding: 0;
+  }
+
+  .ask {
+    width: 42%;
+    margin-inline: 0;
+  }
+
+  .ask input {
+    font-size: clamp(2rem, 5vw, 4rem);
+  }
+
+  .pile {
+    --u: min(0.5vw, 1.3svh);
+
+    left: 73%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ask,
+  .pile {
+    transition: transform 0.52s cubic-bezier(0.6, 0, 0.9, 0.4), opacity 0.35s ease;
+  }
+
+  .gate[data-leaving='true'] .ask {
+    opacity: 0;
+  }
+
+  .gate[data-leaving='true'] .pile {
+    transform: translateY(75svh);
+  }
+
+  .arrive .header {
+    animation: greeting-arrives 0.7s 0.25s ease backwards;
+  }
+
+  .arrive .onePresent {
+    animation: present-arrives 0.95s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  @keyframes greeting-arrives {
+    from { opacity: 0; }
+  }
+
+  @keyframes present-arrives {
+    from { transform: translateY(80svh) rotate(-5deg); }
+  }
+}
+
 /* This width includes the inner screen of a folding phone. */
 @media (min-width: 640px) {
   .page {
-    padding: clamp(2.5rem, 5vw, 4rem) clamp(1.5rem, 4vw, 3rem) 5rem;
-  }
-
-  .presents {
-    grid-template-columns: 7fr 5fr;
-    align-items: end;
-    gap: 3rem clamp(2rem, 5vw, 4rem);
-    margin-top: 3rem;
+    --page-top: clamp(2.5rem, 5vw, 4rem);
+    --page-side: clamp(1.5rem, 4vw, 3rem);
+    --page-bottom: 2.5rem;
   }
 }
