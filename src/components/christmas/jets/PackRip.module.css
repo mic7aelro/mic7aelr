@@ -115,9 +115,61 @@
   transform: rotateY(180deg);
 }
 
-.face > p:first-child {
+.rating {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  width: 100%;
   font-size: 1.05rem;
   font-weight: 700;
+}
+
+.rating b {
+  font-size: calc(var(--card-width) * 0.24);
+  font-weight: 800;
+  line-height: 0.85;
+  letter-spacing: -0.05em;
+}
+
+/* The photo fills the middle of the card and stands on the strip with the name. */
+.face .photo {
+  position: absolute;
+  bottom: 42.5%;
+  left: 50%;
+  width: 106%;
+  max-width: none;
+  height: 45%;
+  margin: 0;
+  translate: -47% 0;
+  object-fit: contain;
+  object-position: bottom;
+}
+
+.face[data-photo='true'] {
+  padding-inline: 0;
+  padding-bottom: 0;
+}
+
+.face[data-photo='true'] .rating {
+  position: relative;
+  z-index: 1;
+  padding-inline: 7%;
+}
+
+.face[data-photo='true'] h2,
+.face[data-photo='true'] .facts {
+  position: relative;
+  width: 100%;
+  background: var(--strip);
+}
+
+.face[data-photo='true'] h2 {
+  margin-top: auto;
+  padding: 4% 7% 1.5%;
+}
+
+.face[data-photo='true'] .facts {
+  padding: 0 7% 6%;
 }
 
 .face img,
@@ -128,7 +180,7 @@
 }
 
 /* The white logo needs a dark shape on the light card. */
-.goat .face img,
+.goat .face img:not(.photo),
 .goat .reverse img {
   filter: brightness(0) opacity(0.82);
 }
@@ -150,7 +202,7 @@
   letter-spacing: 0;
 }
 
-.face > p:last-child {
+.facts {
   font-size: 0.92rem;
   line-height: 1.35;
 }

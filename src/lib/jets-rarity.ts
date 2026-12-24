@@ -7,21 +7,22 @@ export type TierId = 'gold' | 'amethyst' | 'diamond' | 'pink' | 'opal' | 'dark' 
 export interface Tier {
   id: TierId;
   name: string;
-  points: number;
+  /** The lowest and the highest overall of this rarity. The overall is also the points of the card. */
+  overall: [low: number, high: number];
   /** The card has this rarity when the part of the fans is below this number. */
   below: number;
 }
 
 /** From the most common to the most rare */
 export const TIERS: Tier[] = [
-  { id: 'gold', name: 'Gold', points: 30, below: Infinity },
-  { id: 'amethyst', name: 'Amethyst', points: 40, below: 0.2 },
-  { id: 'diamond', name: 'Diamond', points: 50, below: 0.08 },
-  { id: 'pink', name: 'Pink Diamond', points: 60, below: 0.04 },
-  { id: 'opal', name: 'Galaxy Opal', points: 70, below: 0.02 },
-  { id: 'dark', name: 'Dark Matter', points: 80, below: 0.01 },
-  { id: 'invincible', name: 'Invincible', points: 90, below: 0.004 },
-  { id: 'goat', name: 'GOAT', points: 100, below: 0.0015 },
+  { id: 'gold', name: 'Gold', overall: [70, 79], below: Infinity },
+  { id: 'amethyst', name: 'Amethyst', overall: [80, 84], below: 0.2 },
+  { id: 'diamond', name: 'Diamond', overall: [85, 89], below: 0.08 },
+  { id: 'pink', name: 'Pink Diamond', overall: [90, 93], below: 0.04 },
+  { id: 'opal', name: 'Galaxy Opal', overall: [94, 96], below: 0.02 },
+  { id: 'dark', name: 'Dark Matter', overall: [97, 98], below: 0.01 },
+  { id: 'invincible', name: 'Invincible', overall: [99, 99], below: 0.004 },
+  { id: 'goat', name: 'GOAT', overall: [100, 100], below: 0.0015 },
 ];
 
 const LAST_SEASON = 2026;
@@ -38,14 +39,23 @@ export function shareOf(player: GridPlayer, row: Clue, column: Clue) {
 
 export const tierOf = (share: number): Tier => TIERS.reduce((best, tier) => (share < tier.below ? tier : best), TIERS[0]);
 
+/** The overall of a card, from 70 to 100. Inside a rarity, an answer of fewer fans gets a higher number. Nine GOAT cards give 900 points. */
+export function overallOf(share: number) {
+  const { overall: [low, high], below } = tierOf(share);
+  const top = Math.min(1, below);
+  const next = TIERS[rankOf(tierOf(share).id) + 1]?.below ?? 0;
+  return low + Math.min(high - low, Math.floor(((top - share) / (top - next)) * (high - low + 1)));
+}
+
 export interface Card {
   tier: Tier;
+  overall: number;
   share: number;
 }
 
 export function cardOf(player: GridPlayer, row: Clue, column: Clue): Card {
   const share = shareOf(player, row, column);
-  return { tier: tierOf(share), share };
+  return { tier: tierOf(share), overall: overallOf(share), share };
 }
 
 export const rankOf = (id: TierId) => TIERS.findIndex((tier) => tier.id === id);

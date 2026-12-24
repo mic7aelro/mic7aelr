@@ -1,31 +1,34 @@
 'use client';
 
 import { SpeakerHigh, SpeakerSlash, X } from '@phosphor-icons/react';
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { JETS_MESSAGE } from '@/data/christmas';
-import { PLAYERS, answersFor, checkAnswer, dayNumber, findPlayers, type Clue, type GridPlayer } from '@/lib/jets-grid';
-import { cardOf, isPackCard, percentText, shareText, type Card } from '@/lib/jets-rarity';
+import { PLAYERS, answersFor, checkAnswer, dayNumber, findPlayers, type GridPlayer } from '@/lib/jets-grid';
+import { isPackCard, shareText, type Card } from '@/lib/jets-rarity';
 import { GUESSES, cardsOf, filledOf, gridOf, isOver, newRound, openDay, readSaved, record, streakOf, type Mode, type Saved } from '@/lib/jets-save';
 import { BackLink } from '../BackLink';
+import { faceOf } from '@/lib/jets-faces';
 import { throwConfetti } from '../unwrap-effects';
 import { useBrowserColor } from '../useBrowserColor';
+import { ClueLabel } from './ClueLabel';
 import { createCrowd, type CrowdSound } from './crowd';
 import { History } from './History';
 import { Logo } from './Logo';
 import { PackRip } from './PackRip';
+import { SMALL_FACE, SquareCard } from './SquareCard';
 import { createStadium } from './stadium';
 import styles from './JetsGrid.module.css';
 import tiers from './Tiers.module.css';
 
 const SAVE_KEY = 'jets-grid';
 const COLORS = ['#1f8a5c', '#ffffff', '#0f4a35'];
+/** The confetti of a card that turns in its square */
+const SHINE: Record<string, string> = { gold: '#ffd76a', amethyst: '#c9a2ff', diamond: '#a9e4ff', pink: '#ffb3da', opal: '#b7f5ec' };
 
 const TABS = [['daily', 'Today'], ['free', 'Unlimited'], ['history', 'History']] as const;
 type Tab = (typeof TABS)[number][0];
 
 const randomSeed = () => Math.floor(Math.random() * 1e9);
-
-const ClueLabel = ({ clue }: { clue?: Clue }) => (clue ? <>{clue.kind === 'team' && <Logo key={clue.id} team={clue.id} />}{clue.label}</> : null);
 
 export function JetsGrid() {
   const [saved, setSaved] = useState<Saved | null>(null);
@@ -36,6 +39,9 @@ export function JetsGrid() {
   const [text, setText] = useState('');
   const [note, setNote] = useState<string | null>(null);
   const [wrong, setWrong] = useState<number | null>(null);
+  /** Right answers whose card is still face down. The score does not show them. */
+  const [secret, setSecret] = useState<number[]>([]);
+  const [turn, setTurn] = useState<{ cell: number; half: 'away' | 'back' } | null>(null);
   const [answers, setAnswers] = useState(false);
   const [copied, setCopied] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -101,23 +107,24 @@ export function JetsGrid() {
   const seed = round?.seed;
   const grid = useMemo(() => (seed === undefined ? null : gridOf({ mode, seed })), [mode, seed]);
   const cards = useMemo(() => (round ? cardsOf(round) : []), [round]);
-  const score = cards.reduce((sum, card) => sum + (card?.tier.points ?? 0), 0);
+  const score = cards.reduce((sum, card, cell) => sum + (secret.includes(cell) ? 0 : card?.overall ?? 0), 0);
   const filled = round ? filledOf(round.cells) : 0;
   const over = Boolean(round && isOver(round));
   const history = saved?.history ?? [];
-  const best = history.reduce((most, entry) => Math.max(most, entry.score), 0);
+  // The best score does not show the points of a card that is still face down.
+  const best = (over && secret.length ? history.slice(1) : history).reduce((most, entry) => Math.max(most, entry.score), 0);
   const perfect = history.filter(({ cells }) => filledOf(cells) === 9).length;
 
   // The result is below the board, so the page goes there after the party.
   const [finished, setFinished] = useState(false);
   useEffect(() => {
-    if (!finished || pack) return;
+    if (!finished || pack || secret.length) return;
     const timer = setTimeout(() => {
       endRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
       setFinished(false);
     }, 1500);
     return () => clearTimeout(timer);
-  }, [finished, pack]);
+  }, [finished, pack, secret]);
   const found = useMemo(() => findPlayers(text), [text]);
   const clueOf = (cell: number) => (grid ? [grid.rows[Math.floor(cell / 3)], grid.columns[cell % 3]] as const : null);
   const openClues = open === null ? null : clueOf(open);
@@ -174,35 +181,64 @@ export function JetsGrid() {
     const left = round.left - 1;
     const cells = verdict === 'right' ? round.cells.map((old, i) => (i === open ? id : old)) : round.cells;
     const next = { ...round, cells, left };
-    const all = filledOf(cells) === 9;
     const kept: Saved = { ...saved, [mode]: next };
     setSaved(isOver(next) ? record(kept, next, today) : kept);
     if (isOver(next)) setFinished(true);
-    const square = boardRef.current?.querySelectorAll('td')[open];
     dialogRef.current?.close();
     if (verdict === 'right') {
-      const card = cardOf(player, ...clues);
-      setNote(`${player.name} is ${card.tier.id === 'amethyst' || card.tier.id === 'invincible' ? 'an' : 'a'} ${card.tier.name} card. ${shareText(card.share)} of fans would think of that answer.`);
-      stadiumRef.current?.cheer(1);
-      if (isPackCard(card.tier)) {
-        setPack({ player, card, all });
-        return;
-      }
-      if (all) perfectParty();
-      else {
-        sound('cheer');
-        if (square && !calm()) throwConfetti(square.getBoundingClientRect(), COLORS);
-      }
+      setSecret([...secret, open]);
+      // Load the photo now, so it is ready when the card turns.
+      const face = faceOf(player, SMALL_FACE);
+      if (face) Object.assign(new Image(), { referrerPolicy: 'no-referrer', src: face });
+      setNote(isOver(next) ? 'Tap your cards to see your score.' : `${player.name} is right. Tap the card to see its rarity.`);
+      stadiumRef.current?.cheer(0.6);
+      sound('cheer');
     } else {
       sound('groan');
       navigator.vibrate?.(80);
       setWrong(open);
       setTimeout(() => setWrong(null), 700);
-      setNote(player.jetYears.length ? `${player.name} does not fit both clues.` : `${player.name} never played for the Jets.`);
+      setNote(`${player.name} ${player.jetYears.length ? 'does not fit both clues' : 'never played for the Jets'}.${isOver(next) && secret.length ? ' Tap your cards to see your score.' : ''}`);
     }
   }
 
+  /** Turn a card over. A very rare card comes out of a pack. */
+  function reveal(cell: number) {
+    const id = round?.cells[cell];
+    const card = cards[cell];
+    if (turn?.half === 'away' || pack || typeof id !== 'number' || !card) return;
+    const player = PLAYERS[id];
+    const left = secret.filter((other) => other !== cell);
+    const all = filled === 9 && !left.length;
+    const turned = () => {
+      setSecret(left);
+      setNote(`${player.name} is ${String(card.overall).startsWith('8') ? 'an' : 'a'} ${card.overall} overall, ${card.tier.name}. ${shareText(card.share)} of fans would think of that answer.`);
+    };
+    if (isPackCard(card.tier)) {
+      turned();
+      setPack({ player, card, all });
+      return;
+    }
+    const face = () => {
+      turned();
+      setTurn({ cell, half: 'back' });
+      sound('reveal');
+      navigator.vibrate?.(30);
+      const square = boardRef.current?.querySelectorAll('td')[cell];
+      if (all) perfectParty();
+      else if (square && !calm()) throwConfetti(square.getBoundingClientRect(), [SHINE[card.tier.id] ?? '#ffffff', '#ffffff', '#1f8a5c']);
+    };
+    if (calm()) {
+      face();
+      return;
+    }
+    setTurn({ cell, half: 'away' });
+    setTimeout(face, 170);
+  }
+
   function show(next: Tab) {
+    setSecret([]);
+    setTurn(null);
     setAnswers(false);
     setCopied(false);
     setNote(null);
@@ -289,10 +325,13 @@ export function JetsGrid() {
                   const player = id === null ? null : PLAYERS[id];
                   const card = cards[cell];
                   const clues = clueOf(cell);
+                  const down = secret.includes(cell);
                   return (
-                    <td key={column} className={card ? tiers[card.tier.id] : undefined} data-filled={Boolean(player)} data-wrong={wrong === cell}>
-                      {player && card ? (
-                        <p style={{ '--letters': Math.max(...player.name.split(' ').map((word) => word.length)) } as CSSProperties}><strong>{player.name}</strong><span>{card.tier.name}</span><small>{percentText(card.share)}</small></p>
+                    <td key={column} className={card && !down ? tiers[card.tier.id] : undefined} data-filled={Boolean(player) && !down} data-down={down} data-turn={turn?.cell === cell ? turn.half : undefined} data-wrong={wrong === cell}>
+                      {player && down ? (
+                        <button type="button" className={styles.back} onClick={() => reveal(cell)} aria-label={`${player.name}. Tap to see the rarity.`}><Logo team="NYJ" /><span>Tap to reveal</span></button>
+                      ) : player && card ? (
+                        <SquareCard key={player.id} player={player} card={card} />
                       ) : over && answers && clues ? (
                         <p className={styles.missed}>{answersFor(...clues).sort((a, b) => b.known - a.known).slice(0, 2).map(({ name }) => name).join(', ')}</p>
                       ) : (
@@ -306,9 +345,9 @@ export function JetsGrid() {
           </tbody>
         </table>
 
-        <p className={styles.note} role="status">{note ?? (over ? '' : 'Tap a square. A rare answer gives a better card and more points.')}</p>
+        <p className={styles.note} role="status">{note ?? (over ? (secret.length ? 'Tap your cards to see your score.' : '') : 'Tap a square. A rare answer gives a higher overall. The best score is 900.')}</p>
 
-        {over && round && (
+        {over && round && !secret.length && (
           <section ref={endRef} className={styles.end}>
             <h2>{filled === 9 ? 'A perfect grid' : filled >= 6 ? 'Good game, Robby' : filled >= 3 ? 'A hard game' : 'Same old Jets'}</h2>
             <p>You filled {filled} of 9 squares for {score} points.</p>
@@ -325,7 +364,7 @@ export function JetsGrid() {
         <footer className={styles.foot}>
           {tab === 'free' && !over && <button type="button" onClick={() => playFree(true)}>Skip this grid</button>}
           {tab === 'daily' && <p>A new grid comes every day.</p>}
-          <p>Player data: <a href="https://github.com/nflverse/nflverse-data" target="_blank" rel="noreferrer">nflverse</a>, CC BY 4.0. The logos belong to the teams. A fan made this game. The Jets and the NFL did not.</p>
+          <p>Player data: <a href="https://github.com/nflverse/nflverse-data" target="_blank" rel="noreferrer">nflverse</a>, CC BY 4.0. The logos and photos belong to the teams, the NFL and ESPN. A fan made this game. The Jets and the NFL did not.</p>
         </footer>
       </div>
 

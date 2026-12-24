@@ -107,6 +107,9 @@ The `/christmas/jets-grid` route is a grid game about players of the Jets. Each 
 - `src/lib/jets-grid.ts` holds the clues, the rules and the search.
 - `src/data/jets-players.json` holds the players. `scripts/build-jets-data.mjs` makes this file from the public nflverse data (CC BY 4.0). The page must show the name of this source.
 - The roster data starts in 1960, the draft data in 1980 and the season data in 1999. The clues say so where it matters.
+- A right answer lands face down in its square. A tap turns the card and shows its rarity and its overall, from 70 to 100. The overall is also the points, so the best grid gives 900. A Dark Matter, Invincible or GOAT card comes out of a pack. After a reload, all cards are face up.
+- `scripts/find-jets-faces.mjs` finds the public photo of each Jet and writes only its id to `src/data/jets-faces.json`. The photos stay on the servers of the NFL and ESPN. Almost all Jets since 2010 have a photo. A player without a photo gets a card with a large overall.
+- In the history, a tap on a grid opens it with its clues and cards.
 - The team logos come from the public image server of ESPN. This repository holds no logos. If a logo does not load, the name of the team shows.
 
 - `src/lib/jets-rarity.ts` gives each answer a card, from Gold to GOAT. The game estimates how many fans would think of the player. Fewer fans means a better card. A Dark Matter card or better opens from a pack.
