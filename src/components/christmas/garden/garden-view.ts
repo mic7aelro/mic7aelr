@@ -210,7 +210,13 @@ export function createGardenView(canvas: HTMLCanvasElement, hour: number) {
     pose.position.set(x, rise(x, z) - 0.01, z);
     pose.rotation.set(0, random() * 6.283, 0);
     // The grass gets short near the end of the garden, so no edge shows.
-    pose.scale.set(1, (0.55 + random() * 0.85) * Math.min(1, 0.08 + (11.5 - far) / 4), 1);
+    // It is also short around each plant, so Mom can find a small shoot.
+    const gap = Math.min(...GARDEN_NOTES.map((_, n) => {
+      const turn = (n / GARDEN_NOTES.length) * Math.PI * 2;
+      return Math.hypot(x - Math.sin(turn) * CIRCLE, z + Math.cos(turn) * CIRCLE);
+    }));
+    const open = 0.3 + 0.7 * Math.max(0, Math.min(1, (gap - 0.3) / 0.6));
+    pose.scale.set(1, (0.55 + random() * 0.85) * Math.min(1, 0.08 + (11.5 - far) / 4) * open, 1);
     pose.updateMatrix();
     grass.setMatrixAt(i, pose.matrix);
     grass.setColorAt(i, green.clone().lerp(warm, random() ** 2 * 0.8));
