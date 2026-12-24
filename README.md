@@ -77,3 +77,19 @@ Without `TYPESAFE_API_KEY`, the solver still works. It uses the shortest option 
 Each solve makes up to 10 requests to Jev. The API route allows 10 solves each minute for each address.
 
 Run `npm test` to check the simulator, the algorithm tables, and the solver.
+
+## Christmas
+
+Each person has a private address with one wrapped present: `/christmas/marla`, `/christmas/mom`, `/christmas/dad`, `/christmas/mel`, `/christmas/robby` and `/christmas/nieces`. The `/christmas` route shows all the presents. No page links to these routes, and search engines do not index them. The routes have no password.
+
+- `src/data/christmas.ts` lists the presents. Change `gift` to change what a present shows.
+- `src/lib/paper-tear.ts` holds the geometry of the tear.
+- `src/components/christmas/paper.ts` draws the paper on a canvas.
+
+### Verse jar
+
+The `/christmas/verse-jar` route takes any word and gives a Bible verse. It uses no AI, and it sends no text to a server.
+
+- `src/data/verses.ts` holds the verses and the words of each theme. The text is the King James Version.
+- `src/lib/verse-match.ts` finds verses for a word. It looks for a theme first, then for the word in the verses. If it finds nothing, it uses a verse that is good on any day.
+- `src/lib/shake.ts` reads the motion of the phone. A phone sends motion data only over HTTPS or from `localhost`.
