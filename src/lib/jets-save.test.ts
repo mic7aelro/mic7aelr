@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLUES, PLAYERS, answersFor, dailyGrid } from './jets-grid';
+import { CLUES, PLAYERS, RULES, answersFor, dailyGrid } from './jets-grid';
 import { TIERS, cardOf, fameOf, isPackCard, overallOf, percentText, shareOf, shareText, tierOf } from './jets-rarity';
 import { GUESSES, cardsOf, countCards, newRound, openDay, readSaved, record, scoreOf, streakOf, type Round, type Saved } from './jets-save';
 
@@ -9,7 +9,7 @@ const clue = (id: string) => CLUES.find((item) => item.id === id) ?? CLUES[0];
 
 /** Fill the first squares with correct answers. */
 function played(mode: Round['mode'], seed: number, count: number): Round {
-  const { rows, columns } = dailyGrid(seed);
+  const { rows, columns } = dailyGrid(seed, RULES);
   const used = new Set<number>();
   const cells = newRound(mode, seed).cells.map((_, i) => {
     if (i >= count) return null;
@@ -18,7 +18,7 @@ function played(mode: Round['mode'], seed: number, count: number): Round {
     used.add(found.id);
     return found.id;
   });
-  return { mode, seed, cells, left: GUESSES - count };
+  return { mode, seed, rules: RULES, cells, left: GUESSES - count };
 }
 
 describe('rarity', () => {
@@ -65,6 +65,15 @@ describe('history', () => {
     expect(next.free?.seed).toBe(77);
     expect(next.history[0].day).toBe(TODAY - 1);
     expect(openDay(next, TODAY, 99)).toBe(next);
+  });
+  it('keeps an old grid only when it has guesses', () => {
+    const old = (mode: Round['mode'], left: number): Round => ({ ...newRound(mode, mode === 'daily' ? TODAY : 7), rules: undefined, left });
+    const started = { ...empty, daily: old('daily', 8), free: old('free', 8) };
+    expect(openDay(started, TODAY, 77)).toBe(started);
+    const fresh = openDay({ ...empty, daily: old('daily', GUESSES), free: old('free', GUESSES) }, TODAY, 77);
+    expect(fresh).toEqual({ ...empty, daily: newRound('daily', TODAY), free: newRound('free', 77) });
+    expect(record(empty, started.daily, TODAY).history[0].rules).toBeUndefined();
+    expect(readSaved(JSON.stringify(started))).toEqual(started);
   });
   it('counts the days in a row', () => {
     const on = (day: number, mode: Round['mode'] = 'daily') => ({ mode, seed: day, day, cells: newRound(mode, day).cells, score: 0 });

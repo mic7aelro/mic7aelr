@@ -105,7 +105,8 @@ export function JetsGrid() {
   const mode: Mode = tab === 'free' ? 'free' : 'daily';
   const round = saved?.[mode] ?? null;
   const seed = round?.seed;
-  const grid = useMemo(() => (seed === undefined ? null : gridOf({ mode, seed })), [mode, seed]);
+  const rules = round?.rules;
+  const grid = useMemo(() => (seed === undefined ? null : gridOf({ mode, seed, rules })), [mode, seed, rules]);
   const cards = useMemo(() => (round ? cardsOf(round) : []), [round]);
   const score = cards.reduce((sum, card, cell) => sum + (secret.includes(cell) ? 0 : card?.overall ?? 0), 0);
   const filled = round ? filledOf(round.cells) : 0;

@@ -57,15 +57,24 @@ const MARKS: Record<string, string> = {
   sack8: '8 sacks in a season since 1999', int4: '4 interceptions in a season since 1999', td8: '8 touchdowns in a season since 1999',
 };
 
-export const CLUES: Clue[] = [
+/**
+ * The number of the clue list. The game saves only the seed of a grid, so a change of the list changes the saved grids.
+ * Old grids have no number. They keep the old list: each decade since the 1960s, and 5 seasons for a long time as a Jet.
+ */
+export const RULES = 2;
+export type Rules = typeof RULES | undefined;
+
+const makeClues = (decades: number[], longTime: number): Clue[] => [
   ...Object.entries(TEAMS).map(([id, label]): Clue => ({ id, kind: 'team', label, fits: ({ teams }) => teams.includes(id) })),
-  ...[1960, 1970, 1980, 1990, 2000, 2010, 2020].map((from): Clue => ({ id: `${from}s`, kind: 'decade', label: `Jet in the ${from}s`, fits: ({ jetYears }) => jetYears.some((year) => year >= from && year < from + 10) })),
+  ...decades.map((from): Clue => ({ id: `${from}s`, kind: 'decade', label: `Jet in the ${from}s`, fits: ({ jetYears }) => jetYears.some((year) => year >= from && year < from + 10) })),
   ...Object.entries(GROUPS).map(([id, label]): Clue => ({ id, kind: 'position', label, fits: ({ group }) => group === id })),
   ...Object.entries(MARKS).map(([id, label]): Clue => ({ id, kind: 'mark', label, fits: ({ marks }) => marks.includes(id) })),
-  { id: 'long', kind: 'time', label: '5 or more seasons as a Jet', fits: ({ jetYears }) => jetYears.length >= 5 },
+  { id: 'long', kind: 'time', label: `${longTime} or more seasons as a Jet`, fits: ({ jetYears }) => jetYears.length >= longTime },
   { id: 'once', kind: 'time', label: 'Only one season as a Jet', fits: ({ jetYears }) => jetYears.length === 1 },
   { id: 'travel', kind: 'time', label: 'Played for 4 or more teams', fits: ({ teams }) => teams.length >= 3 },
 ];
+export const CLUES = makeClues([2000, 2010, 2020], 3);
+const OLD_CLUES = makeClues([1960, 1970, 1980, 1990, 2000, 2010, 2020], 5);
 
 export interface Grid {
   rows: Clue[];
@@ -88,14 +97,15 @@ function canFill(cells: GridPlayer[][]) {
   return cells.every((_, cell) => place(cell, new Set()));
 }
 
-/** Make a grid from a seed. The same seed always gives the same grid. */
-export function makeGrid(seed: number): Grid {
+/** Make a grid from a seed. The same seed and the same rules always give the same grid. */
+export function makeGrid(seed: number, rules: Rules): Grid {
+  const clues = rules === RULES ? CLUES : OLD_CLUES;
   const random = seededRandom(seed);
   const take = <T,>(list: T[], count: number) => {
     const rest = [...list];
     return Array.from({ length: count }, () => rest.splice(Math.floor(random() * rest.length), 1)[0]);
   };
-  const of = (kind: Kind) => CLUES.filter((clue) => clue.kind === kind);
+  const of = (kind: Kind) => clues.filter((clue) => clue.kind === kind);
   for (;;) {
     const columns = take(of('team'), 3);
     const kinds = take<Kind>(['team', 'decade', 'decade', 'position', 'position', 'mark', 'time'], 3);
@@ -109,7 +119,7 @@ export function makeGrid(seed: number): Grid {
 
 /** The number of a day, in the time zone of the player */
 export const dayNumber = (date: Date) => Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000);
-export const dailyGrid = (day: number) => makeGrid(day * 7919 + 12);
+export const dailyGrid = (day: number, rules: Rules) => makeGrid(day * 7919 + 12, rules);
 
 export type Verdict = 'right' | 'wrong' | 'unknown';
 

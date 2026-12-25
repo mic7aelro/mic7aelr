@@ -114,6 +114,8 @@ The `/christmas/snow-globe` route is a snow globe for Mel. She shakes the phone,
 The `/christmas/jets-grid` route is a grid game about players of the Jets. Each square needs a player who fits two clues. A new grid comes every day.
 
 - `src/lib/jets-grid.ts` holds the clues, the rules and the search.
+- The decade clues start with the 2000s. A long time as a Jet is 3 or more seasons. Players from 1960 to now are still correct answers for the other clues.
+- The game saves only the seed of a grid. When you change the clues, increase `RULES` and keep the old list, so that the saved grids stay the same.
 - `src/data/jets-players.json` holds the players. `scripts/build-jets-data.mjs` makes this file from the public nflverse data (CC BY 4.0). The page must show the name of this source.
 - The roster data starts in 1960, the draft data in 1980 and the season data in 1999. The clues say so where it matters.
 - A right answer lands face down in its square. A tap turns the card and shows its rarity and its overall, from 70 to 100. The overall is also the points, so the best grid gives 900. A Pink Diamond or better comes out of a pack, and the player walks out of the tunnel (`Walkout.tsx`). A tap skips to the card. The overalls of the rarities follow NBA 2K. After a reload, all cards are face up.
