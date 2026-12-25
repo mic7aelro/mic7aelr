@@ -31,10 +31,12 @@
   box-shadow: 0 0 12px rgb(0 0 0 / 0.55);
 }
 
-.line i {
+/* The grip stays inside the mirror when the line is at an edge. */
+.grip {
   position: absolute;
+  z-index: 1;
   top: 62%;
-  left: 50%;
+  left: clamp(1.7rem, var(--at), 100% - 1.7rem);
   display: grid;
   place-items: center;
   width: 2.7rem;
@@ -47,16 +49,16 @@
   translate: -50% -50%;
 }
 
-.compare:focus-visible .line i {
+.compare:focus-visible .grip {
   outline: 3px solid #ffffff;
   outline-offset: 2px;
 }
 
-/* Each name stays on its own photo and goes away with it. */
+/* Each name stays on its own photo and goes away with it. The names are low, so they do not hide the face. */
 .oldName,
 .newName {
   position: absolute;
-  top: 34%;
+  bottom: 0.9rem;
   padding: 0.25rem 0.7rem;
   border-radius: 999px;
   background: rgb(29 14 20 / 0.78);
@@ -73,14 +75,13 @@
 }
 
 /* A small mirror has no space for the names. */
-@container (max-width: 13rem) {
+@container (max-width: 11.5rem) {
   .oldName,
   .newName {
     display: none;
   }
 
-  .line i {
-    top: 45%;
+  .grip {
     width: 2rem;
     font-size: 1rem;
   }

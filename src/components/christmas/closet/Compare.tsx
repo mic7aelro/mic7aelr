@@ -70,7 +70,8 @@ export function Compare({ before, after, rest, ready }: {
     >
       <img src={after} alt="You in the new look" draggable={false} />
       <img className={styles.old} src={before} alt="You before" draggable={false} />
-      <span className={styles.line} aria-hidden="true"><i><ArrowsHorizontal weight="bold" /></i></span>
+      <span className={styles.line} aria-hidden="true" />
+      <i className={styles.grip} aria-hidden="true"><ArrowsHorizontal weight="bold" /></i>
       <b className={styles.oldName} aria-hidden="true">Before</b>
       <b className={styles.newName} aria-hidden="true">After</b>
     </div>

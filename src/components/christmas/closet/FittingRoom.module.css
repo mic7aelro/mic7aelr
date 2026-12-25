@@ -49,19 +49,27 @@
 }
 
 .top h1 {
-  font-size: clamp(1.55rem, 7vw, 2.2rem);
+  font-size: clamp(1.3rem, 7.8vw, 2.2rem);
   font-weight: 500;
   line-height: 1.1;
   white-space: nowrap;
 }
 
 .stage {
-  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  min-width: 0;
+  min-height: 0;
+  padding: 0.9rem var(--edge) 0.6rem;
+}
+
+.wall {
   display: grid;
+  flex: 1;
   place-items: center;
   min-width: 0;
   min-height: 0;
-  padding: 0.9rem var(--edge) 0.8rem;
   /* The mirror reads the size of this box. */
   container-type: size;
 }
@@ -195,28 +203,40 @@
   transform: none;
 }
 
+/* The buttons stay below the mirror, so they do not hide the photo. The height stays the same without buttons. */
 .tools {
-  position: absolute;
-  bottom: 0.7rem;
-  left: 50%;
   display: flex;
-  gap: 0.4rem;
-  translate: -50% 0;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.4rem;
 }
 
-.tools > * {
+.tools p {
+  color: #ead9d3;
+  font-size: 0.92rem;
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.tools p:empty {
+  display: none;
+}
+
+.tools > :is(button, label) {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
   min-height: 2.4rem;
   padding-inline: 0.85rem;
-  border: 0;
+  border: 1px solid rgb(255 233 210 / 0.36);
   border-radius: 999px;
-  background: rgb(29 14 20 / 0.82);
+  background: rgb(29 14 20 / 0.6);
   font-size: 0.92rem;
   white-space: nowrap;
   cursor: pointer;
-  backdrop-filter: blur(10px);
 }
 
 .rack {
@@ -314,9 +334,13 @@
   border: 1px solid rgb(255 233 210 / 0.36);
   border-radius: 0.6rem;
   background: rgb(255 240 228 / 0.07);
-  font-size: 0.86rem;
   text-align: center;
   cursor: pointer;
+}
+
+.room .add {
+  font-size: 0.92rem;
+  line-height: 1.25;
 }
 
 .add svg {
@@ -403,6 +427,25 @@
   transform: translateY(1px);
 }
 
+/* On a phone, the mirror comes first and the page scrolls to the rack. The top of the rack stays in view. */
+@media (max-width: 40rem) and (max-aspect-ratio: 1 / 1) {
+  .room {
+    grid-template-rows: auto auto auto;
+    align-content: space-between;
+    height: auto;
+    min-height: 100svh;
+  }
+
+  .wall {
+    container-type: inline-size;
+  }
+
+  .mirror {
+    /* The other parts of the first screen use 11rem. */
+    width: min(100cqw, max(12rem, (100svh - 11rem) * 5 / 7));
+  }
+}
+
 /* A wide screen shows the mirror on the left and the rack on the right. */
 @media (min-aspect-ratio: 1 / 1) {
   .room {
@@ -426,6 +469,52 @@
 
   .rack {
     align-self: center;
+  }
+}
+
+/* A phone on its side: the mirror uses the full height, and its buttons are next to it. */
+@media (min-aspect-ratio: 1 / 1) and (max-height: 30rem) {
+  .room {
+    height: auto;
+    min-height: 100svh;
+  }
+
+  .top {
+    grid-area: 1 / 2;
+    padding-left: 0;
+  }
+
+  .top h1 {
+    font-size: 1.5rem;
+  }
+
+  .stage {
+    grid-area: 1 / 1 / 3;
+    flex-direction: row;
+    /* The mirror stays in view when the rack is taller than the screen. */
+    position: sticky;
+    top: 0;
+    height: 100svh;
+  }
+
+  .tools {
+    flex-direction: column;
+    max-width: 8rem;
+  }
+}
+
+/* A narrow rack needs small tabs. */
+@media (max-width: 22rem), (max-width: 44rem) and (min-aspect-ratio: 1 / 1) {
+  .tabs {
+    gap: 0.7rem;
+  }
+
+  .tabs button {
+    font-size: 0.84rem;
+  }
+
+  .tabs .door {
+    padding-inline: 0.7rem;
   }
 }
 

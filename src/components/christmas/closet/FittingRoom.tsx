@@ -4,6 +4,7 @@ import { Camera, Check, CoatHanger, DownloadSimple, Plus } from '@phosphor-icons
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { MOST_ITEMS } from '@/lib/closet';
 import { isPhotoLink, readShopLink, shopName, type Shelf, type ShopItem } from '@/lib/shop-link';
+import { getLenis } from '../../SmoothScroll';
 import { BackLink } from '../BackLink';
 import { useBrowserColor } from '../useBrowserColor';
 import { Closet, type WaitingLink } from './Closet';
@@ -222,12 +223,26 @@ export function FittingRoom() {
     setChosen((old) => [...old.filter((item) => item !== id && !(single && shelfOf(item) === shelf)), id].slice(-MOST_ITEMS));
   }
 
+  /** On a phone, the mirror and the rack do not fit on one screen. This function shows the part that matters now. */
+  function goTo(part: 'mirror' | 'rack') {
+    const immediate = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // The page gets its new height first.
+    requestAnimationFrame(() => {
+      const top = part === 'mirror' ? 0 : document.documentElement.scrollHeight;
+      const lenis = getLenis();
+      lenis?.resize();
+      if (lenis) lenis.scrollTo(top, { immediate, duration: 0.8 });
+      else window.scrollTo({ top, behavior: immediate ? 'auto' : 'smooth' });
+    });
+  }
+
   async function tryOn() {
     const clothes = chosen.map((id) => items.find((item) => item.id === id)).filter((item): item is Picture => Boolean(item));
     if (busy || !me || !clothes.length) return;
     setProblem(null);
     setBusy(true);
     setClosed(true);
+    goTo('mirror');
     const request = new AbortController();
     requestRef.current = request;
     const curtain = new Promise((resolve) => setTimeout(resolve, CURTAIN_MS));
@@ -250,6 +265,8 @@ export function FittingRoom() {
     } catch (error) {
       if (!request.signal.aborted) setProblem(error instanceof TypeError ? 'The internet did not answer. Check the connection and try again.' : error instanceof Error ? error.message : 'Try again.');
       await curtain;
+      // The rack holds the message about the problem.
+      if (!request.signal.aborted) goTo('rack');
     } finally {
       requestRef.current = null;
       setBusy(false);
@@ -278,7 +295,7 @@ export function FittingRoom() {
   const lookAddress = addressOf(look?.id);
   const shown = lookAddress?.image ?? addressOf(me?.id)?.image;
   const list = tab === 'item' ? items : looks;
-  const hint = problem ?? (busy ? 'The AI makes your look. Wait about a minute.'
+  const hint = problem ?? (busy ? ''
     : !me ? 'Your photos stay here until you try clothes on. The AI service does not train on them.'
       : !items.length ? 'Add screenshots of clothes, shoes or bags from any shop.'
         : look?.id === EXAMPLE_LOOK ? 'Drag the line to see before and after. Then tap “Take it off” and try something new.'
@@ -293,37 +310,38 @@ export function FittingRoom() {
       </header>
 
       <div className={styles.stage}>
-        <div ref={mirrorRef} className={styles.mirror} data-closed={closed}>
-          <div className={styles.glass}>
-            {lookAddress?.before
-              ? <Compare key={look?.id} before={lookAddress.before} after={lookAddress.image} rest={look?.id === EXAMPLE_LOOK ? 40 : 9} ready={!closed} />
-              : shown && <img src={shown} alt="You" />}
-            {pictures && !me && (
-              <label className={styles.empty}>
-                <Camera weight="light" aria-hidden="true" />
-                <strong>Add a photo of you</strong>
-                <span>Show your body from head to feet.</span>
-                <input type="file" accept="image/*" onChange={(event) => void changeMe(event)} />
-              </label>
-            )}
-          </div>
-          <div className={styles.drapes} aria-hidden="true">
-            <canvas ref={curtainRefs[0]} className={styles.left} />
-            <canvas ref={curtainRefs[1]} className={styles.right} />
-          </div>
-          <div className={styles.frame} aria-hidden="true" />
-          {me && !busy && (
-            <div className={styles.tools}>
-              {look ? (
-                <>
-                  <button type="button" onClick={() => void saveLook()}><DownloadSimple aria-hidden="true" />Save</button>
-                  <button type="button" onClick={() => setLookId(null)}>Take it off</button>
-                </>
-              ) : (
-                <label>Change my photo<input type="file" accept="image/*" onChange={(event) => void changeMe(event)} /></label>
+        <div className={styles.wall}>
+          <div ref={mirrorRef} className={styles.mirror} data-closed={closed}>
+            <div className={styles.glass}>
+              {lookAddress?.before
+                ? <Compare key={look?.id} before={lookAddress.before} after={lookAddress.image} rest={look?.id === EXAMPLE_LOOK ? 40 : 9} ready={!closed} />
+                : shown && <img src={shown} alt="You" />}
+              {pictures && !me && (
+                <label className={styles.empty}>
+                  <Camera weight="light" aria-hidden="true" />
+                  <strong>Add a photo of you</strong>
+                  <span>Show your body from head to feet.</span>
+                  <input type="file" accept="image/*" onChange={(event) => void changeMe(event)} />
+                </label>
               )}
             </div>
-          )}
+            <div className={styles.drapes} aria-hidden="true">
+              <canvas ref={curtainRefs[0]} className={styles.left} />
+              <canvas ref={curtainRefs[1]} className={styles.right} />
+            </div>
+            <div className={styles.frame} aria-hidden="true" />
+          </div>
+        </div>
+        <div className={styles.tools}>
+          <p role="status">{busy && 'The AI makes your look. Wait about a minute.'}</p>
+          {me && !busy && (look ? (
+            <>
+              <button type="button" onClick={() => void saveLook()}><DownloadSimple aria-hidden="true" />Save</button>
+              <button type="button" onClick={() => setLookId(null)}>Take it off</button>
+            </>
+          ) : (
+            <label>Change my photo<input type="file" accept="image/*" onChange={(event) => void changeMe(event)} /></label>
+          ))}
         </div>
       </div>
 
@@ -355,8 +373,10 @@ export function FittingRoom() {
                   aria-label={`Choose ${name}`}
                   disabled={busy}
                   onClick={() => {
-                    if (tab === 'look') setLookId(id);
-                    else setChosen((old) => (old.includes(id) ? old.filter((item) => item !== id) : [...old, id].slice(-MOST_ITEMS)));
+                    if (tab === 'look') {
+                      setLookId(id);
+                      goTo('mirror');
+                    } else setChosen((old) => (old.includes(id) ? old.filter((item) => item !== id) : [...old, id].slice(-MOST_ITEMS)));
                   }}
                 >
                   <img src={addressOf(id)?.image} alt="" />
@@ -386,7 +406,7 @@ export function FittingRoom() {
           onFiles={(files, shelf) => void addItems(files, shelf)}
           onLink={addLink}
           onWear={wear}
-          onLook={(id) => { setTab('look'); setLookId(id); }}
+          onLook={(id) => { setTab('look'); setLookId(id); goTo('mirror'); }}
           onExample={looks.some(({ id }) => id === EXAMPLE_LOOK) ? undefined : () => { showExample(all).catch(() => setProblem('The example did not load. Try again.')); }}
           onMove={move}
           onRemove={remove}
