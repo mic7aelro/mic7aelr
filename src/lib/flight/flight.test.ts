@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { AREA, CAMPAIGNS, LEVEL_COUNT, createLevel, type CampaignId } from './levels';
+import { AREA, CAMPAIGNS, LEVEL_COUNT, WATER_LEVEL, createLevel, type CampaignId } from './levels';
 import { AWARDS, GIANT_MISSIONS, MAX_RANK, SHIPS, buyUpgrade, hasAward, hasEveryAward, openShips, finishLevel, newSave, parseSave, upgradeCost, type FlightSave, type UpgradeId } from './save';
-import { createFlight, findTarget, flightResult, isEnemy, stepFlight, type FlightInput, type FlightState } from './sim';
+import { altitudeOf, createFlight, findTarget, flightResult, isEnemy, isLow, stepFlight, type FlightInput, type FlightState } from './sim';
 import { songsForMenu, songsForMission } from './playlist';
 import { MAX_PART, readRange } from './range';
 import { explosion, gunSounds } from './synth';
@@ -18,6 +18,8 @@ function createPilot(skill: number) {
     if (wait > 0) return { ...input, missile: false };
     wait = 0.42 - skill * 0.3;
     const { player, level } = state;
+    // The pilot sees the warning and climbs.
+    if (isLow(state)) return (input = { ...input, y: 1, missile: false });
     let [goalX, goalY] = [0, 0.5];
     const near = [...state.entities].filter(({ z }) => z < -2).sort((a, b) => b.z - a.z);
     const goal = near.find(({ kind }) => kind === 'ring') ?? near.find(({ kind }) => kind === 'repair')
@@ -126,7 +128,7 @@ describe.each(Object.keys(CAMPAIGNS) as CampaignId[])('missions: %s', (campaign)
     expect(won.time).toBeLessThan(level.duration - 5);
     // This pilot flies into a corner and gets no ring there.
     const state = createFlight(level, newSave());
-    while (state.status === 'flying') stepFlight(state, { x: 1, y: -1, fire: false, missile: false }, 1 / 60);
+    while (state.status === 'flying') stepFlight(state, { x: 1, y: 1, fire: false, missile: false }, 1 / 60);
     expect(state.status).toBe('lost');
     expect(state.time).toBeLessThan(level.duration);
   });
@@ -134,6 +136,41 @@ describe.each(Object.keys(CAMPAIGNS) as CampaignId[])('missions: %s', (campaign)
   it('needs upgrades at the end', () => {
     const lost = [36, 40, 43, 45].filter((n) => fly(campaign, n, newSave(), 0.45).status !== 'won');
     expect(lost.length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('water', () => {
+  const dive = (campaign: CampaignId, number: number, until = Infinity) => {
+    const state = createFlight(createLevel(campaign, number), newSave());
+    let warned = Infinity;
+    while (state.status === 'flying' && state.time < 12) {
+      if (isLow(state)) warned = Math.min(warned, state.time);
+      stepFlight(state, { x: 0, y: state.time < 2.5 ? 0 : state.time - warned > until ? 1 : -1, fire: false, missile: false }, 1 / 60);
+    }
+    return { state, warned };
+  };
+  it('is only in the worlds with a sea', () => {
+    const wet = (campaign: CampaignId) => Array.from({ length: LEVEL_COUNT }, (_, i) => i + 1).filter((n) => createLevel(campaign, n).water !== null);
+    expect(wet('jets')).toEqual([...Array(18).keys(), ...Array.from({ length: 9 }, (_, i) => i + 36)].map((i) => i + 1));
+    expect(wet('space')).toEqual([]);
+  });
+  it('ends the mission when the ship hits it', () => {
+    const { state, warned } = dive('jets', 1);
+    expect([state.status, state.crashed, state.player.hull, altitudeOf(state)]).toEqual(['lost', true, 0, 0]);
+    expect(state.events.map(({ type }) => type)).toContain('splash');
+    expect(flightResult(state)).toMatchObject({ won: false, stars: 0, crashed: true });
+    // The warning comes early enough for a person.
+    expect(state.time - warned).toBeGreaterThan(0.7);
+  });
+  it('lets the pilot climb after the warning', () => expect(dive('jets', 1, 0.5).state.crashed).toBe(false));
+  it('is not in reach during the start from the carrier', () => {
+    const state = createFlight(createLevel('jets', 1), newSave());
+    while (state.time < 1.9) stepFlight(state, { x: 0, y: -1, fire: false, missile: false }, 1 / 60);
+    expect([state.status, state.player.y]).toEqual(['flying', AREA.bottom]);
+  });
+  it('does not end a mission over land', () => expect(dive('jets', 20).state.crashed).toBe(false));
+  it('is below each ring, and no ring gives a warning', () => {
+    for (let n = 1; n <= LEVEL_COUNT; n += 1) for (const { kind, y } of createLevel('jets', n).spawns) if (kind === 'ring') expect(y).toBeGreaterThan(WATER_LEVEL + 2);
   });
 });
 

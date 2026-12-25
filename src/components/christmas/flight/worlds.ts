@@ -12,8 +12,8 @@ interface WorldStyle {
   lightPower: number;
   /** Where the fog starts and ends. */
   fog: [number, number];
-  /** The ground. The value is null in open space. */
-  ground: { low: string; high: string; roll: number; walls: number; kind: 'land' | 'water' | 'blocks' } | null;
+  /** The ground. The value is null in open space. `y` is its height. The water is high, so the pilot sees a crash. */
+  ground: { low: string; high: string; roll: number; walls: number; kind: 'land' | 'water' | 'blocks'; y?: number } | null;
   rock: string;
   stars: number;
   /** 0 is a clear sky and 1 is a closed sky. */
@@ -25,11 +25,11 @@ interface WorldStyle {
 export const WORLDS: Record<SectorId, WorldStyle> = {
   pacific: {
     top: '#1c4f86', horizon: '#eab583', light: '#fff0d8', lightPower: 2.8, fog: [110, 260], rock: '#6d7a80', stars: 0, clouds: 0.62,
-    ground: { low: '#062a42', high: '#2a7391', roll: 0.9, walls: 0, kind: 'water' }, discs: [{ x: 60, y: 22, size: 13, kind: 'sun', color: '#fff0cf' }],
+    ground: { low: '#062a42', high: '#2a7391', roll: 0.9, walls: 0, kind: 'water', y: -6.2 }, discs: [{ x: 60, y: 22, size: 13, kind: 'sun', color: '#fff0cf' }],
   },
   gulf: {
     top: '#152a4d', horizon: '#e07f45', light: '#ffd0a0', lightPower: 2.7, fog: [100, 250], rock: '#7a6a5a', stars: 60, clouds: 0.45,
-    ground: { low: '#0a2c3a', high: '#3f7f8a', roll: 0.7, walls: 0, kind: 'water' }, discs: [{ x: -22, y: 16, size: 19, kind: 'sun', color: '#ffcf8c' }],
+    ground: { low: '#0a2c3a', high: '#3f7f8a', roll: 0.7, walls: 0, kind: 'water', y: -6.1 }, discs: [{ x: -22, y: 16, size: 19, kind: 'sun', color: '#ffcf8c' }],
   },
   desert: {
     top: '#2a66a3', horizon: '#dfb982', light: '#fff1d6', lightPower: 3, fog: [90, 250], rock: '#a87d53', stars: 0, clouds: 0.22,
@@ -41,7 +41,7 @@ export const WORLDS: Record<SectorId, WorldStyle> = {
   },
   storm: {
     top: '#0b1219', horizon: '#41525f', light: '#b7cbda', lightPower: 1.9, fog: [60, 210], rock: '#4a555d', stars: 0, clouds: 1,
-    ground: { low: '#0b1e29', high: '#41626f', roll: 2.6, walls: 0, kind: 'water' }, discs: [],
+    ground: { low: '#0b1e29', high: '#41626f', roll: 2.6, walls: 0, kind: 'water', y: -7.2 }, discs: [],
   },
   tatooine: {
     top: '#2b5b90', horizon: '#e3a262', light: '#ffe3b8', lightPower: 2.9, fog: [95, 250], rock: '#b07a4c', stars: 0, clouds: 0.18,
@@ -215,6 +215,7 @@ const skyFragment = /* glsl */ `
 /** One world: the sky, the light, the stars, the ground and the things on it. */
 export function createWorld(sector: SectorId) {
   const style = WORLDS[sector];
+  const groundY = style.ground?.y ?? GROUND_Y;
   const group = new THREE.Group();
   const fog = new THREE.Color(style.horizon);
   const random = seededRandom(9);
@@ -272,11 +273,11 @@ export function createWorld(sector: SectorId) {
         uFogRange: { value: new THREE.Vector2(...style.fog) }, uLeave: leave,
       },
     }));
-    ground.position.set(0, GROUND_Y, -120);
+    ground.position.set(0, groundY, -120);
     ground.frustumCulled = false;
     group.add(ground);
   }
-  const props = createProps(sector, GROUND_Y + (style.ground?.kind === 'water' ? 0.2 : 0), (x, z) => (style.ground ? groundHeight(style.ground, x, z) : 0));
+  const props = createProps(sector, groundY + (style.ground?.kind === 'water' ? 0.2 : 0), (x, z) => (style.ground ? groundHeight(style.ground, x, z) : 0));
   group.add(props.group);
 
   return {
@@ -298,7 +299,7 @@ export function createWorld(sector: SectorId) {
         else item.position.set(x * (1 + near * 0.5), y * (1 + near * 0.5), -340 + near * 480);
       }
       if (stars) stars.opacity = 1 - amount;
-      if (ground) ground.position.y = GROUND_Y - near * 260;
+      if (ground) ground.position.y = groundY - near * 260;
       props.group.position.y = -near * 260;
     },
     /** Move the ground. It moves by whole cells inside the shader, so the hills do not shake. */

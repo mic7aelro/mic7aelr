@@ -505,6 +505,80 @@
   font-weight: 500;
 }
 
+/* The marker shows the height of the ship. The red part is too near to the water. */
+.gauge {
+  position: absolute;
+  z-index: 2;
+  top: 27%;
+  bottom: max(1.1rem, env(safe-area-inset-bottom));
+  left: var(--edge);
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  pointer-events: none;
+}
+
+.gauge > span {
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-shadow: 0 1px 6px rgb(7 19 31 / 0.65);
+}
+
+.gauge > div {
+  position: relative;
+  flex: 1;
+  width: 0.5rem;
+  margin-bottom: 0.5rem;
+  border-radius: 999px;
+  background: linear-gradient(to top, #ff5a48 calc(var(--danger) * 100%), rgb(255 255 255 / 0.5) calc(var(--danger) * 100%));
+  box-shadow: 0 0 0 1px rgb(7 19 31 / 0.4), 0 1px 6px rgb(7 19 31 / 0.4);
+}
+
+.gauge i {
+  position: absolute;
+  bottom: calc(var(--at, 0.5) * 100%);
+  left: -0.25rem;
+  width: 1rem;
+  height: 0.3rem;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px rgb(7 19 31 / 0.55);
+  translate: 0 50%;
+}
+
+.gauge b {
+  position: absolute;
+  top: 50%;
+  left: 1.5rem;
+  font-size: 1.15rem;
+  font-style: normal;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-shadow: 0 1px 6px rgb(7 19 31 / 0.8);
+  translate: 0 -50%;
+  white-space: nowrap;
+}
+
+.gauge[data-low='true'] b {
+  color: #ff8a7a;
+}
+
+.pullUp {
+  position: absolute;
+  z-index: 2;
+  top: 20%;
+  left: 50%;
+  padding: 0.2rem 1.1rem;
+  border-radius: 999px;
+  background: #d92f1f;
+  font-size: 1.5rem;
+  font-weight: 700;
+  pointer-events: none;
+  translate: -50% 0;
+}
+
 .pause {
   position: absolute;
   z-index: 3;

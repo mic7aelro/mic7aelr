@@ -29,7 +29,7 @@ export interface Entity {
 
 export type FlightEvent =
   | { type: 'shoot' | 'missile' | 'enemyShoot' | 'hurt' | 'ring' | 'missed' | 'repair' }
-  | { type: 'hit' | 'explode'; x: number; y: number; z: number; size: number };
+  | { type: 'hit' | 'explode' | 'splash'; x: number; y: number; z: number; size: number };
 
 export interface FlightInput {
   /** -1 to 1. Positive `x` is right and positive `y` is up. */
@@ -52,6 +52,8 @@ export interface FlightState {
   damage: number;
   agility: number;
   status: 'flying' | 'won' | 'lost';
+  /** True after the ship hits the water. */
+  crashed: boolean;
   events: FlightEvent[];
 }
 
@@ -60,6 +62,7 @@ export interface FlightResult {
   stars: number;
   credits: number;
   score: number;
+  crashed: boolean;
 }
 
 const SHOT_SPEED = 230;
@@ -68,6 +71,12 @@ const GUN_RANGE = 92;
 const FIRE_TIME = 0.13;
 const HOLD_DISTANCE = 62;
 const MAX_SPEED = 15;
+/** The ship cannot reach the water in the first seconds, because it leaves the carrier. */
+const LAUNCH_SECONDS = 2;
+/** The height of the ground in a world without water. The ship cannot go so low. */
+const LAND_LEVEL = -8.5;
+/** Below this height above the water, the pilot gets a warning. */
+export const LOW_HEIGHT = 2;
 
 const HEALTH: Partial<Record<SpawnKind, number>> = { drone: 1.6, hunter: 3, heavy: 7, boss: 75, rock: 2.4 };
 const REWARD: Partial<Record<SpawnKind, number>> = { drone: 8, hunter: 14, heavy: 26, boss: 160, rock: 3, ring: 7 };
@@ -92,6 +101,7 @@ export function createFlight(level: Level, save: Pick<FlightSave, 'ship' | 'rank
     damage: ship.damage * (1 + save.ranks.guns * 0.42),
     agility: ship.speed * (1 + save.ranks.engine * 0.07),
     status: 'flying',
+    crashed: false,
     events: [],
   };
 }
@@ -117,6 +127,21 @@ function hurt(state: FlightState, amount: number) {
     state.events.push({ type: 'explode', x: player.x, y: player.y, z: 0, size: 3 });
   }
 }
+
+/** The water ends the mission, also for a ship with full armor. */
+function crash(state: FlightState) {
+  const { player } = state;
+  player.hull = 0;
+  state.status = 'lost';
+  state.crashed = true;
+  for (const type of ['explode', 'splash'] as const) state.events.push({ type, x: player.x, y: player.y, z: 0, size: 3 });
+}
+
+/** True when the ship is so low that the pilot must climb now. */
+export const isLow = ({ level, player, status }: FlightState) => status === 'flying' && level.water !== null && player.y < level.water + LOW_HEIGHT;
+
+/** The height above the water or the ground, in feet */
+export const altitudeOf = ({ level, player }: FlightState) => Math.max(0, Math.round((player.y - (level.water ?? LAND_LEVEL)) * 5) * 10);
 
 function damageEntity(state: FlightState, entity: Entity, amount: number) {
   entity.health -= amount;
@@ -185,7 +210,7 @@ function moveEnemy(state: FlightState, enemy: Entity, dt: number) {
     // Better enemies aim at the place where the pilot will be.
     const lead = level.enemyLead * flight * 0.5;
     const aimX = clamp(player.x + player.vx * lead, -AREA.x, AREA.x);
-    const aimY = clamp(player.y + player.vy * lead, AREA.bottom, AREA.top);
+    const aimY = clamp(player.y + player.vy * lead, level.water ?? AREA.bottom, AREA.top);
     add(state, 'bolt', {
       x: enemy.x, y: enemy.y, z: enemy.z + 2, radius: 0.5,
       vx: (aimX + offset - enemy.x) / flight, vy: (aimY - enemy.y) / flight, vz: BOLT_SPEED,
@@ -205,7 +230,14 @@ export function stepFlight(state: FlightState, input: FlightInput, dt: number) {
   player.vx += (clamp(input.x, -1, 1) * speed - player.vx) * response;
   player.vy += (clamp(input.y, -1, 1) * speed * 0.85 - player.vy) * response;
   player.x = clamp(player.x + player.vx * dt, -AREA.x, AREA.x);
-  player.y = clamp(player.y + player.vy * dt, AREA.bottom, AREA.top);
+  // Near the water, the ship goes down more slowly. The pilot has time to see the warning and climb.
+  if (level.water !== null) player.vy = Math.max(player.vy, -0.8 - 2.2 * (player.y - level.water));
+  const bottom = level.water !== null && state.time > LAUNCH_SECONDS ? level.water : AREA.bottom;
+  player.y = clamp(player.y + player.vy * dt, bottom, AREA.top);
+  if (level.water !== null && player.y <= level.water) {
+    crash(state);
+    return;
+  }
   player.safe = Math.max(0, player.safe - dt);
   player.reload = Math.max(0, player.reload - dt);
   if (input.fire && player.reload === 0) fire(state);
@@ -309,5 +341,5 @@ export function flightResult(state: FlightState): FlightResult {
   const stars = !won ? 0 : hull >= 0.8 ? 3 : hull >= 0.45 ? 2 : 1;
   const bonus = won ? 50 + state.level.number * 9 + stars * 15 : 0;
   // A lost mission also gives credits, so the next try is easier.
-  return { won, stars, credits: Math.round(state.credits + bonus), score: state.score };
+  return { won, stars, credits: Math.round(state.credits + bonus), score: state.score, crashed: state.crashed };
 }

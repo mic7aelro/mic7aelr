@@ -3,15 +3,15 @@
 import {
   CaretLeft, CaretRight, DeviceRotate, LockSimple, MusicNotes, Pause, Star, Trophy,
 } from '@phosphor-icons/react';
-import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent } from 'react';
 import { CEREMONY_MESSAGE, FLIGHT_MESSAGES } from '@/data/christmas';
-import { CAMPAIGNS, LEVELS_PER_SECTOR, LEVEL_COUNT, createLevel, goalText, type CampaignId } from '@/lib/flight/levels';
+import { AREA, CAMPAIGNS, LEVELS_PER_SECTOR, LEVEL_COUNT, createLevel, goalText, type CampaignId } from '@/lib/flight/levels';
 import {
   AWARDS, GIANT_MISSIONS, MAX_RANK, SHIPS, UPGRADES, buyUpgrade, campaignOf, finishLevel, hasAward, hasEveryAward, newSave, openShips, parseSave,
   upgradeCost, type FlightSave,
 } from '@/lib/flight/save';
 import { songsForMenu, songsForMission, type Song } from '@/lib/flight/playlist';
-import { createFlight, flightResult, stepFlight, type FlightResult, type FlightState } from '@/lib/flight/sim';
+import { LOW_HEIGHT, altitudeOf, createFlight, flightResult, isLow, stepFlight, type FlightResult, type FlightState } from '@/lib/flight/sim';
 import { createTiltFilter, findTurn, poseFromGravity, readGravity, steerFromPose, type Gravity, type TiltPose } from '@/lib/flight/tilt';
 import { BackLink } from '../BackLink';
 import { useBrowserColor } from '../useBrowserColor';
@@ -33,6 +33,8 @@ interface Hud {
   missiles: number;
   seconds: number;
   boss: number | null;
+  /** True when the ship is too near to the water */
+  low: boolean;
   /** True after the mission ends. The screen then shows only the scene. */
   done: boolean;
 }
@@ -71,15 +73,21 @@ function readHud(state: FlightState): Hud {
     missiles: state.player.missiles,
     seconds: Math.max(0, Math.ceil(state.level.duration - state.time)),
     boss: boss ? Math.ceil((boss.health / boss.maxHealth) * 100) : null,
+    low: isLow(state),
     done: state.status !== 'flying',
   };
 }
+
+/** The lowest and the highest place of the ship on the altitude gauge */
+const gaugeRange = (water: number | null) => ({ bottom: water ?? AREA.bottom, top: AREA.top });
 
 const sameHud = (a: Hud | null, b: Hud) => a !== null && (Object.keys(b) as (keyof Hud)[]).every((key) => a[key] === b[key]);
 
 export function FlightDeck() {
   const [screen, setScreen] = useState<Screen>('hangar');
   const [save, setSave] = useState<FlightSave>(newSave);
+  /** False until the page has read the saved game */
+  const [loaded, setLoaded] = useState(false);
   const [mission, setMission] = useState(1);
   const [count, setCount] = useState(COUNT_SECONDS);
   const [hud, setHud] = useState<Hud | null>(null);
@@ -120,6 +128,8 @@ export function FlightDeck() {
   const ceremonyRef = useRef<{ start: number; gift: number | null }>({ start: 0, gift: null });
   const keysRef = useRef(new Set<string>());
   const missileRef = useRef(false);
+  const gaugeRef = useRef<HTMLDivElement>(null);
+  const feetRef = useRef<HTMLElement>(null);
   const endRef = useRef<(state: FlightState) => void>(() => {});
 
   useBrowserColor('#071526');
@@ -139,7 +149,8 @@ export function FlightDeck() {
     }
   }, []);
 
-  useEffect(() => {
+  // The page must read the saved game before the first tap. If not, a tap starts mission 1 or writes over the progress.
+  useLayoutEffect(() => {
     let text: string | null = null;
     try {
       text = localStorage.getItem(SAVE_KEY);
@@ -152,6 +163,7 @@ export function FlightDeck() {
     saveRef.current = saved;
     // The server cannot read the saved game, so the page reads it after the first draw.
     setSave(saved);
+    setLoaded(true);
   }, []);
 
   useEffect(() => {
@@ -190,6 +202,7 @@ export function FlightDeck() {
     const smooth = createTiltFilter();
     let hudWait = 0;
     let endWait = 0;
+    let lowWait = 0;
 
     const loop = (now: number) => {
       frame = requestAnimationFrame(loop);
@@ -236,6 +249,16 @@ export function FlightDeck() {
           if (event.type === 'explode') sound?.play(event.size > 2.5 ? 'boom' : 'explode');
           else if (event.type !== 'hit') sound?.play(event.type);
           if (event.type === 'hurt') navigator.vibrate?.(60);
+        }
+        // The gauge moves in each picture, so it does not wait for React.
+        const { bottom, top } = gaugeRange(state.level.water);
+        gaugeRef.current?.style.setProperty('--at', String((state.player.y - bottom) / (top - bottom)));
+        if (feetRef.current) feetRef.current.textContent = `${altitudeOf(state)} ft`;
+        lowWait = isLow(state) ? lowWait - dt : 0;
+        if (lowWait < 0) {
+          lowWait = 0.42;
+          sound?.play('low');
+          navigator.vibrate?.(30);
         }
         hudWait -= dt;
         if (hudWait <= 0) {
@@ -378,13 +401,16 @@ export function FlightDeck() {
     return () => clearTimeout(timer);
   }, [ceremonyStep, screen]);
 
-  async function start(number: number) {
+  /** Start a mission. Without a number, this is the next mission of the saved game. */
+  async function start(chosen?: number) {
     // These calls must start in the tap, or the browser refuses them.
     soundRef.current ??= createSound();
     soundRef.current.resume();
     soundRef.current.setOn(saveRef.current.sound);
     soundRef.current.setShip(saveRef.current.ship);
-    const level = createLevel(campaign, number);
+    const flown = campaignOf(saveRef.current.ship);
+    const number = chosen ?? saveRef.current.unlocked[flown];
+    const level = createLevel(flown, number);
     const tilt = saveRef.current.steering === 'tilt' ? allowTilt() : Promise.resolve(true);
     if (rootRef.current) void lockScreen(rootRef.current);
     const allowed = await tilt;
@@ -395,7 +421,7 @@ export function FlightDeck() {
 
     setMission(number);
     viewRef.current?.begin(level);
-    flightRef.current = createFlight(level, saveRef.current, lossesRef.current[`${campaign}-${number}`]);
+    flightRef.current = createFlight(level, saveRef.current, lossesRef.current[`${flown}-${number}`]);
     setHud(readHud(flightRef.current));
     missileRef.current = false;
     pressRef.current = null;
@@ -420,10 +446,11 @@ export function FlightDeck() {
   }
 
   function turnShip(step: number) {
-    const ships = openShips(save);
-    const index = ships.findIndex(({ id }) => id === save.ship);
+    const saved = saveRef.current;
+    const ships = openShips(saved);
+    const index = ships.findIndex(({ id }) => id === saved.ship);
     const next = ships[(index + step + ships.length) % ships.length];
-    store({ ...save, ship: next.id });
+    store({ ...saved, ship: next.id });
   }
 
   function startCeremony() {
@@ -487,7 +514,7 @@ export function FlightDeck() {
           <header className={styles.title}>
             <BackLink className={styles.home} />
             <h1>Dad&rsquo;s Flight Deck</h1>
-            <p>{save.credits.toLocaleString('en-US')} credits</p>
+            {loaded && <p>{save.credits.toLocaleString('en-US')} credits</p>}
           </header>
           <div className={styles.controls}>
             <div className={styles.shipRow}>
@@ -498,7 +525,7 @@ export function FlightDeck() {
               </div>
               <button type="button" className={styles.iconButton} onClick={() => turnShip(1)} aria-label="Next ship"><CaretRight /></button>
             </div>
-            <button type="button" className={styles.primary} onClick={() => void start(nextMission)}>Fly mission {nextMission}</button>
+            <button type="button" className={styles.primary} onClick={() => void start()}>{loaded ? `Fly mission ${nextMission}` : 'Fly'}</button>
             <nav className={styles.links} aria-label="Flight deck">
               <button type="button" onClick={() => go('missions')}>Missions</button>
               <button type="button" onClick={() => go('upgrades')}>Upgrades</button>
@@ -648,6 +675,22 @@ export function FlightDeck() {
         </div>
       )}
 
+      {(screen === 'flying' || screen === 'paused') && hud && !hud.done && (
+        <>
+          <div
+            ref={gaugeRef}
+            className={styles.gauge}
+            data-low={hud.low}
+            style={{ '--danger': level.water === null ? 0 : LOW_HEIGHT / (AREA.top - level.water) } as CSSProperties}
+            aria-hidden="true"
+          >
+            <span>Altitude</span>
+            <div><i><b ref={feetRef} /></i></div>
+          </div>
+          {hud.low && screen === 'flying' && <p className={styles.pullUp} role="alert">Pull up</p>}
+        </>
+      )}
+
       {inFlight && !hud?.done && (
         <>
           <div
@@ -675,7 +718,7 @@ export function FlightDeck() {
         <div className={styles.center} role="status">
           <h2>{goalText(level)}</h2>
           <p className={styles.count}>{count || 'Go'}</p>
-          <p>{notice ?? (save.steering === 'tilt' ? 'Tilt to steer. Press to shoot.' : 'Drag to steer and shoot.')}</p>
+          <p>{notice ?? (save.steering === 'tilt' ? 'Tilt to steer. Press to shoot.' : 'Drag to steer and shoot.')}{level.water !== null && ' Stay above the water.'}</p>
         </div>
       )}
 
@@ -699,9 +742,9 @@ export function FlightDeck() {
 
       {screen === 'result' && result && (
         <div className={styles.dialog} role="dialog" aria-label="Mission result">
-          <h2>{newAward ? `You won the ${newAward}` : result.won ? (mission === LEVEL_COUNT ? 'You finished the campaign' : 'Mission complete') : 'Try again'}</h2>
+          <h2>{newAward ? `You won the ${newAward}` : result.won ? (mission === LEVEL_COUNT ? 'You finished the campaign' : 'Mission complete') : result.crashed ? 'You crashed in the water' : 'Try again'}</h2>
           {result.won && <p className={styles.stars} aria-label={`${result.stars} of 3 stars`}><Stars count={result.stars} /></p>}
-          <p>{result.credits} credits earned{result.won ? '' : '. The next try has more armor'}.</p>
+          <p>{result.credits} credits earned{result.won ? '' : '. The next try has more armor'}.{result.crashed && ' Watch the altitude on the left.'}</p>
           {result.won && !newAward && award && GIANT_MISSIONS.includes(mission) && (
             <p>{save.giants[award.ship].length} of {GIANT_MISSIONS.length} giants beaten for the {award.name}</p>
           )}

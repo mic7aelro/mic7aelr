@@ -22,7 +22,7 @@ const SHIP_SOUNDS: Record<ShipId, ShipSound> = {
   recliner: { gun: 'blaster', enemyGun: 'howler', volume: 0.2, tune: [0.75, 0.945, 1.125, 1.5, 1.125, 0.945], engine: { notes: [55, 82.5], tone: 0.1, air: 0.42, cut: 380, focus: 0.7, whine: 2100, shake: 6 } },
 };
 
-export type SoundName = 'shoot' | 'missile' | 'enemyShoot' | 'hurt' | 'ring' | 'missed' | 'repair' | 'explode' | 'boom' | 'win' | 'count' | 'jump' | 'climb';
+export type SoundName = 'shoot' | 'missile' | 'enemyShoot' | 'hurt' | 'ring' | 'missed' | 'repair' | 'explode' | 'boom' | 'win' | 'count' | 'jump' | 'climb' | 'splash' | 'low';
 
 /** Sound effects from the Web Audio API. The game loads no sound files. */
 export function createSound() {
@@ -194,6 +194,8 @@ export function createSound() {
         setTimeout(() => { if (context.state === 'running') { hit(largeBlast, 0.9, { speed: 1.2 }); rumble(1.4, 3200, 0.7); } }, 1500);
       }
       if (name === 'climb') rumble(2.8, 2600, 0.8);
+      if (name === 'splash') rumble(1.5, 5200, 1);
+      if (name === 'low') [0, 0.11].forEach((delay) => tone('square', 880, 880, 0.08, 0.07, delay));
       if (name === 'count') tone('sine', 600, 600, 0.1, 0.14);
     },
     close: () => void context.close(),

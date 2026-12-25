@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { SectorId } from '@/lib/flight/levels';
 import { campaignOf, type AwardShip, type ShipId } from '@/lib/flight/save';
-import { findTarget, isEnemy, type Entity, type FlightState } from '@/lib/flight/sim';
+import { findTarget, isEnemy, isLow, type Entity, type FlightState } from '@/lib/flight/sim';
 import { shadowType } from './build';
 import { PARTY_COLORS, SHOT_COLORS, TRAILS, createEnemy, createMissile, createRepair, createShip, glowTexture, type EnemyKind } from './models';
 import { createCarrier } from './props';
@@ -305,7 +305,7 @@ export function createFlightView(canvas: HTMLCanvasElement) {
 
   const particlePlaces = new Float32Array(PARTICLES * 3).fill(9999);
   const particleColors = new Float32Array(PARTICLES * 3);
-  const particles = Array.from({ length: PARTICLES }, () => ({ vx: 0, vy: 0, vz: 0, life: 0 }));
+  const particles = Array.from({ length: PARTICLES }, () => ({ vx: 0, vy: 0, vz: 0, life: 0, wet: false }));
   let nextParticle = 0;
   const particleShape = new THREE.BufferGeometry()
     .setAttribute('position', new THREE.BufferAttribute(particlePlaces, 3))
@@ -322,8 +322,22 @@ export function createFlightView(canvas: HTMLCanvasElement) {
       const n = nextParticle;
       nextParticle = (nextParticle + 1) % PARTICLES;
       const direction = new THREE.Vector3().randomDirection().multiplyScalar((3 + Math.random() * 13) * Math.sqrt(size));
-      Object.assign(particles[n], { vx: direction.x, vy: direction.y, vz: direction.z, life: 0.4 + Math.random() * 0.6 });
+      Object.assign(particles[n], { vx: direction.x, vy: direction.y, vz: direction.z, life: 0.4 + Math.random() * 0.6, wet: false });
       particlePlaces.set([x, y, z], n * 3);
+    }
+  }
+
+  /** Drops of water go up and fall down again. `force` is the speed of the highest drops. */
+  function spray(x: number, y: number, z: number, count: number, wide: number, force: number) {
+    for (let i = 0; i < count; i += 1) {
+      const n = nextParticle;
+      nextParticle = (nextParticle + 1) % PARTICLES;
+      const [angle, out] = [Math.random() * Math.PI * 2, Math.random()];
+      Object.assign(particles[n], {
+        vx: Math.cos(angle) * out * force * 0.4, vy: force * (1 - out * 0.6) * (0.5 + Math.random() * 0.5), vz: Math.sin(angle) * out * force * 0.4,
+        life: 0.5 + Math.random() * 0.9, wet: true,
+      });
+      particlePlaces.set([x + Math.cos(angle) * wide * Math.random(), y, z + Math.sin(angle) * wide * Math.random()], n * 3);
     }
   }
 
@@ -336,11 +350,13 @@ export function createFlightView(canvas: HTMLCanvasElement) {
         particlePlaces[i] = 9999;
         return;
       }
+      if (particle.wet) particle.vy -= 20 * dt;
       particlePlaces[i] += particle.vx * dt;
       particlePlaces[i + 1] += particle.vy * dt;
       particlePlaces[i + 2] += (particle.vz + speed * 0.4) * dt;
       const heat = Math.min(1, particle.life * 1.6);
-      particleColors.set([heat, heat * heat * 0.65, heat ** 4 * 0.5], i);
+      if (particle.wet) particleColors.set([heat * 0.62, heat * 0.74, heat * 0.8], i);
+      else particleColors.set([heat, heat * heat * 0.65, heat ** 4 * 0.5], i);
     });
     particleShape.attributes.position.needsUpdate = true;
     particleShape.attributes.color.needsUpdate = true;
@@ -526,6 +542,7 @@ export function createFlightView(canvas: HTMLCanvasElement) {
           burst(event.x, event.y, event.z, event.size);
           if (event.size > 2.5) shake = 0.7;
         }
+        if (event.type === 'splash') spray(event.x, event.y - 0.6, event.z, 230, 1.8, 19);
         if (event.type === 'hit') burst(event.x, event.y, event.z, 0.1);
         if (event.type === 'hurt') shake = 0.55;
         if (event.type === 'shoot' && !calm) gunFlash = 1;
@@ -537,7 +554,7 @@ export function createFlightView(canvas: HTMLCanvasElement) {
 
       // The carrier moves slowly. The jet leaves it at full speed.
       const leaving = jump ? ramp(outro, 0.25, 1.5) : 0;
-      const travel = level.speed * dt * (waiting && carrier.visible ? 0.12 : 1 + leaving * 5);
+      const travel = state.crashed ? 0 : level.speed * dt * (waiting && carrier.visible ? 0.12 : 1 + leaving * 5);
       distance += travel;
       world.move(distance, state.time + distance * 0.01);
       if (carrier.visible) {
@@ -545,7 +562,10 @@ export function createFlightView(canvas: HTMLCanvasElement) {
         carrier.position.set(0, DECK_Y, deckAt - 4);
         if (deckAt > 90) carrier.visible = false;
       }
-      moveParticles(dt, level.speed);
+      // The air behind a low ship lifts the water.
+      if (dt > 0 && !calm && !waiting && isLow(state) && level.water !== null) spray(player.x, level.water - 0.6, 2.5, 2, 1, 5);
+      // After a crash, the water stays in front of the pilot.
+      moveParticles(dt, state.crashed ? 0 : level.speed);
 
       const rush = jump ? ramp(outro, 1.9, 2.25) ** 2 : 0;
       ship.visible = state.status !== 'lost' && rush < 1;

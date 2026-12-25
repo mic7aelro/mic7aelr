@@ -36,6 +36,8 @@ export interface Level {
   enemyReload: number;
   /** How well the enemies predict the path of the pilot, from 0 to 1. */
   enemyLead: number;
+  /** The height of the water. The ship crashes there. The value is null in a world without water. */
+  water: number | null;
   spawns: Spawn[];
 }
 
@@ -70,6 +72,9 @@ const GOALS: Goal[] = ['rings', 'fight', 'rocks', 'fight', 'rings', 'rocks', 'fi
 
 /** The pilot can reach this area. */
 export const AREA = { x: 8, bottom: -4, top: 5.5 };
+/** The worlds with a sea, and the height of its waves. This is lower than each ring, rock and enemy. */
+const WATER_WORLDS: SectorId[] = ['pacific', 'gulf', 'storm'];
+export const WATER_LEVEL = -5.2;
 /** New objects start this far in front of the pilot. */
 export const SPAWN_DISTANCE = 240;
 
@@ -141,10 +146,12 @@ export function createLevel(campaign: CampaignId, number: number): Level {
     }
   }
 
+  const sector = CAMPAIGNS[campaign].sectors[Math.floor(index / LEVELS_PER_SECTOR)].id;
   return {
     campaign,
     number,
-    sector: CAMPAIGNS[campaign].sectors[Math.floor(index / LEVELS_PER_SECTOR)].id,
+    sector,
+    water: WATER_WORLDS.includes(sector) ? WATER_LEVEL : null,
     goal,
     target,
     duration: time + SPAWN_DISTANCE / speed + 1,

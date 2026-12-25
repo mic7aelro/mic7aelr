@@ -169,6 +169,7 @@ The `/christmas/flight-deck` route is a flight game. The pilot tilts the phone t
 
 - `src/lib/flight/levels.ts` builds the missions. Each of the two campaigns has 45 missions.
 - `src/lib/flight/sim.ts` holds the rules. It draws nothing, so `flight.test.ts` can fly every mission with a test pilot.
+- Over the sea, a ship that touches the water crashes, and the mission is lost. Near the water, the ship goes down more slowly and the pilot gets a warning. The gauge on the left shows the altitude.
 - `src/lib/flight/tilt.ts` turns the angles of the phone into steering and removes the shake of the hand.
 - `src/lib/flight/synth.ts` makes the sounds of the guns and the explosions. The game loads no sound files.
 - `src/components/christmas/flight` draws the ships and the worlds, and plays the sounds. `surfaces.ts` draws the textures, `props.ts` builds the scenery and `sky-bodies.ts` draws the suns and the planets.
