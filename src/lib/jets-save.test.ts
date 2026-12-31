@@ -74,6 +74,10 @@ describe('history', () => {
     expect(fresh).toEqual({ ...empty, daily: newRound('daily', TODAY), free: newRound('free', 77) });
     expect(record(empty, started.daily, TODAY).history[0].rules).toBeUndefined();
     expect(readSaved(JSON.stringify(started))).toEqual(started);
+    // A grid from the second list of clues also stays the same.
+    const second: Saved = { ...empty, daily: { ...started.daily, rules: 2 }, free: { ...started.free, rules: 2 } };
+    expect(openDay(second, TODAY, 77)).toBe(second);
+    expect(readSaved(JSON.stringify(second))).toEqual(second);
   });
   it('counts the days in a row', () => {
     const on = (day: number, mode: Round['mode'] = 'daily') => ({ mode, seed: day, day, cells: newRound(mode, day).cells, score: 0 });

@@ -1,4 +1,4 @@
-import { PLAYERS, RULES, dailyGrid, makeGrid, type Grid, type Rules } from './jets-grid';
+import { PLAYERS, RULES, dailyGrid, makeGrid, readRules, type Grid, type Rules } from './jets-grid';
 import { TIERS, cardOf, rankOf } from './jets-rarity';
 
 /** The saved game of Robby. It stays in the browser. */
@@ -76,7 +76,7 @@ const goodCells = (cells: unknown): cells is (number | null)[] => Array.isArray(
 function readRound(value: unknown, mode: Mode): Round | null {
   const round = value as Partial<Round> | null | undefined;
   if (!round || !Number.isInteger(round.seed) || !goodCells(round.cells) || !Number.isInteger(round.left)) return null;
-  return { mode, seed: round.seed as number, rules: round.rules === RULES ? RULES : undefined, cells: round.cells, left: Math.max(0, Math.min(GUESSES, round.left as number)) };
+  return { mode, seed: round.seed as number, rules: readRules(round.rules), cells: round.cells, left: Math.max(0, Math.min(GUESSES, round.left as number)) };
 }
 
 /** Read the text from the browser. Bad parts do not count. */

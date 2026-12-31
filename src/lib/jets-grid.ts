@@ -59,10 +59,12 @@ const MARKS: Record<string, string> = {
 
 /**
  * The number of the clue list. The game saves only the seed of a grid, so a change of the list changes the saved grids.
- * Old grids have no number. They keep the old list: each decade since the 1960s, and 5 seasons for a long time as a Jet.
+ * - No number: each decade since the 1960s, and 5 seasons for a long time as a Jet.
+ * - 2: decades since the 2000s, and 3 seasons.
+ * - 3: an easier game. It has no clue about the weight, the offensive line or the number of seasons, and each square has more known players.
  */
-export const RULES = 2;
-export type Rules = typeof RULES | undefined;
+export const RULES = 3;
+export type Rules = 2 | typeof RULES | undefined;
 
 const makeClues = (decades: number[], longTime: number): Clue[] => [
   ...Object.entries(TEAMS).map(([id, label]): Clue => ({ id, kind: 'team', label, fits: ({ teams }) => teams.includes(id) })),
@@ -73,8 +75,19 @@ const makeClues = (decades: number[], longTime: number): Clue[] => [
   { id: 'once', kind: 'time', label: 'Only one season as a Jet', fits: ({ jetYears }) => jetYears.length === 1 },
   { id: 'travel', kind: 'time', label: 'Played for 4 or more teams', fits: ({ teams }) => teams.length >= 3 },
 ];
-export const CLUES = makeClues([2000, 2010, 2020], 3);
-const OLD_CLUES = makeClues([1960, 1970, 1980, 1990, 2000, 2010, 2020], 5);
+const SECOND_CLUES = makeClues([2000, 2010, 2020], 3);
+const FIRST_CLUES = makeClues([1960, 1970, 1980, 1990, 2000, 2010, 2020], 5);
+const HARD_CLUES = ['heavy', 'OL', 'long', 'once'];
+/** Only one clue about time is left, so it joins the marks. If not, almost every grid has it. */
+export const CLUES = SECOND_CLUES.filter(({ id }) => !HARD_CLUES.includes(id)).map((clue): Clue => (clue.kind === 'time' ? { ...clue, kind: 'mark' } : clue));
+
+/** Read the number of the rules from a saved game. */
+export const readRules = (value: unknown): Rules => (value === 2 || value === RULES ? value : undefined);
+
+/** True for a player whom many fans of today can name */
+export const isEasy = ({ known, jetYears }: GridPlayer) => known >= 4 && jetYears[jetYears.length - 1] >= 2000;
+/** Each square of an easy grid has at least this many easy answers. */
+export const EASY_ANSWERS = 2;
 
 export interface Grid {
   rows: Clue[];
@@ -83,8 +96,18 @@ export interface Grid {
 
 export const answersFor = (row: Clue, column: Clue) => jets.filter((player) => row.fits(player) && column.fits(player));
 
+const squares = new Map<Clue, Map<Clue, GridPlayer[]>>();
+/** The same list as `answersFor`, but the game makes each list only one time. Do not change the list. */
+function squareOf(row: Clue, column: Clue): readonly GridPlayer[] {
+  const lists = squares.get(row) ?? new Map<Clue, GridPlayer[]>();
+  squares.set(row, lists);
+  const list = lists.get(column) ?? answersFor(row, column);
+  lists.set(column, list);
+  return list;
+}
+
 /** True when nine different players can fill the grid. */
-function canFill(cells: GridPlayer[][]) {
+function canFill(cells: (readonly GridPlayer[])[]) {
   const taken = new Map<number, number>();
   const place = (cell: number, seen: Set<number>): boolean => cells[cell].some(({ id }) => {
     if (seen.has(id)) return false;
@@ -99,7 +122,11 @@ function canFill(cells: GridPlayer[][]) {
 
 /** Make a grid from a seed. The same seed and the same rules always give the same grid. */
 export function makeGrid(seed: number, rules: Rules): Grid {
-  const clues = rules === RULES ? CLUES : OLD_CLUES;
+  const clues = rules === RULES ? CLUES : rules === 2 ? SECOND_CLUES : FIRST_CLUES;
+  // Each square needs enough answers, and some of them must be players that a fan can remember.
+  const isFair = (cell: readonly GridPlayer[]) => cell.length >= 5 && (rules === RULES
+    ? cell.filter(isEasy).length >= EASY_ANSWERS : cell.filter(({ known }) => known >= 2).length >= 2);
+  const kindsOfRows: Kind[] = rules === RULES ? ['decade', 'decade', 'position', 'position', 'mark', 'mark'] : ['team', 'decade', 'decade', 'position', 'position', 'mark', 'time'];
   const random = seededRandom(seed);
   const take = <T,>(list: T[], count: number) => {
     const rest = [...list];
@@ -108,12 +135,11 @@ export function makeGrid(seed: number, rules: Rules): Grid {
   const of = (kind: Kind) => clues.filter((clue) => clue.kind === kind);
   for (;;) {
     const columns = take(of('team'), 3);
-    const kinds = take<Kind>(['team', 'decade', 'decade', 'position', 'position', 'mark', 'time'], 3);
+    const kinds = take(kindsOfRows, 3);
     const rows: Clue[] = [];
     for (const kind of kinds) rows.push(take(of(kind).filter((clue) => !rows.includes(clue) && !columns.includes(clue)), 1)[0]);
-    const cells = rows.flatMap((row) => columns.map((column) => answersFor(row, column)));
-    // Each square needs enough answers, and some of them must be players that a fan can remember.
-    if (cells.every((cell) => cell.length >= 5 && cell.filter(({ known }) => known >= 2).length >= 2) && canFill(cells)) return { rows, columns };
+    const cells = rows.flatMap((row) => columns.map((column) => squareOf(row, column)));
+    if (cells.every(isFair) && canFill(cells)) return { rows, columns };
   }
 }
 

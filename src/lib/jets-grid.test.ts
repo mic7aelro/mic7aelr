@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLUES, PLAYERS, RULES, answersFor, checkAnswer, dailyGrid, dayNumber, findPlayers, makeGrid, type Grid } from './jets-grid';
+import { CLUES, EASY_ANSWERS, PLAYERS, RULES, isEasy, answersFor, checkAnswer, dailyGrid, dayNumber, findPlayers, makeGrid, type Grid } from './jets-grid';
 
 const player = (name: string, from?: number) => {
   const found = PLAYERS.find((item) => item.name === name && (!from || item.career[0] === from));
@@ -13,12 +13,12 @@ describe('answers', () => {
   it('knows the history of the Jets', () => {
     expect(check('Joe Namath', 'QB', 'LAR')).toBe('right');
     expect(check('Curtis Martin', 'RB', 'NE')).toBe('right');
-    expect(check('Brett Favre', 'once', 'GB')).toBe('right');
+    expect(check('Brett Favre', '2000s', 'GB')).toBe('right');
     expect(check('Darrelle Revis', 'round1', 'TB')).toBe('right');
-    expect(check('John Riggins', 'long', 'WAS')).toBe('right');
+    expect(check('John Riggins', 'RB', 'WAS')).toBe('right');
     expect(check('Santonio Holmes', '2010s', 'PIT')).toBe('right');
     expect(check('Vinny Testaverde', 'travel', 'DAL')).toBe('right');
-    expect(check('Don Maynard', 'long', 'NYG')).toBe('right');
+    expect(check('Don Maynard', 'WR', 'NYG')).toBe('right');
   });
   it('refuses a wrong answer', () => {
     expect(check('Wayne Chrebet', 'WR', 'NE')).toBe('wrong');
@@ -34,11 +34,9 @@ describe('answers', () => {
 });
 
 describe('clues', () => {
-  it('asks only for decades since 2000 and for 3 or more seasons', () => {
+  it('asks only for decades since 2000 and has no hard clue', () => {
     expect(CLUES.filter(({ kind }) => kind === 'decade').map(({ id }) => id)).toEqual(['2000s', '2010s', '2020s']);
-    expect(clue('long').label).toBe('3 or more seasons as a Jet');
-    const fits = PLAYERS.filter(clue('long').fits).map(({ jetYears }) => jetYears.length);
-    expect(Math.min(...fits)).toBe(3);
+    for (const hard of ['heavy', 'OL', 'long', 'once']) expect(CLUES.map(({ id }) => id)).not.toContain(hard);
   });
   it('keeps the clues of the old grids', () => {
     // These grids come from the game before the change of the clues.
@@ -47,6 +45,9 @@ describe('clues', () => {
     expect(ids(dailyGrid(20811, undefined))).toBe('2020s 2000s long ARI NO CLE');
     expect(ids(makeGrid(5, undefined))).toBe('1960s 1970s drafted BUF DEN LAR');
     expect(ids(makeGrid(77, undefined))).toBe('DB NE OL IND CLE DET');
+    expect(ids(dailyGrid(20812, 2))).toBe('2010s once OL BAL LAC LAR');
+    expect(ids(makeGrid(5, 2))).toBe('2010s travel DET CLE CHI SEA');
+    expect(ids(makeGrid(77, 2))).toBe('WR DL 2000s ARI PIT LAC');
     expect(ids(makeGrid(123456, undefined))).toBe('1990s 2000s WR GB PHI WAS');
   });
 });
@@ -58,7 +59,10 @@ describe('daily grid', () => {
     for (let day = start; day < start + 365; day += 1) {
       const { rows, columns } = dailyGrid(day, RULES);
       expect(new Set([...rows, ...columns].map(({ id }) => id)).size).toBe(6);
-      for (const row of rows) for (const column of columns) expect(answersFor(row, column).length).toBeGreaterThanOrEqual(5);
+      for (const row of rows) for (const column of columns) {
+        expect(answersFor(row, column).length).toBeGreaterThanOrEqual(5);
+        expect(answersFor(row, column).filter(isEasy).length).toBeGreaterThanOrEqual(EASY_ANSWERS);
+      }
       seen.add([...rows, ...columns].map(({ id }) => id).join());
     }
     expect(seen.size).toBeGreaterThan(360);
